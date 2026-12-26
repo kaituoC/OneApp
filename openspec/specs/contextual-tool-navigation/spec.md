@@ -7,7 +7,7 @@ contextual-tool-navigation 定义 workbench 的工具导航结构：顶部全局
 
 ### Requirement: 顶部全局分组导航
 
-应用 SHALL 在 workbench 顶部使用一行全局导航呈现编辑器、数据、文本、编码、时间、生成、研讨室七个一级分组，设置由独立按钮进入。
+应用 SHALL 在 workbench 顶部使用一行全局导航呈现导航、编辑器、数据、文本、编码、时间、生成、研讨室八个一级分组，设置由独立按钮进入。
 
 #### Scenario: 顶部一级入口可识别
 - **WHEN** 用户启动应用并查看 workbench 顶部

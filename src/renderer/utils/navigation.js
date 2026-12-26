@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, Binary, CalendarClock, ClockArrowUp, Database, FileCode2,
   Fingerprint, Globe2, Hash, Hourglass, KeyRound, Link, ListTree, QrCode,
   ShieldCheck, Table2, Text, WholeWord,
-  Bot,
+  Bot, Compass,
   Braces,
   Clock3,
   Code2,
@@ -138,6 +138,10 @@ const ORIGINAL_GROUPS = [
 // 保留原 tab key 与数字快捷键，分类仅影响查找路径。
 const originalItems = Object.fromEntries(ORIGINAL_GROUPS.flatMap(g => g.items).map(i => [i.key, i]))
 export const NAV_GROUPS = [
+  { key: 'portal', label: '导航', items: [{
+    key: 'portal', label: '网址导航', shortcut: 'Shift+L', icon: Compass,
+    description: '网站、书签、常用网址与二级菜单', summary: '网站与书签'
+  }] },
   { key: 'workspace', label: '编辑器', items: [originalItems.editor] },
   { key: 'transform', label: '数据', items: [originalItems.json] },
   { key: 'inspect', label: '文本', items: [originalItems.text, originalItems.diff, originalItems.regex] },
@@ -193,6 +197,7 @@ export const DEFAULT_SUB_TOOL = Object.fromEntries(
 )
 
 export function getShortcutSortValue(shortcut) {
+  if (shortcut === 'Shift+L') return 11
   return shortcut === 0 ? 10 : shortcut
 }
 
@@ -243,6 +248,12 @@ export function isNumericNavigationEvent(event, isMac = IS_MAC) {
   return isMac
     ? Boolean(event?.metaKey && !event?.ctrlKey)
     : Boolean(event?.ctrlKey && !event?.metaKey)
+}
+
+export function isPortalNavigationEvent(event, isMac = IS_MAC) {
+  if (!event?.shiftKey || event.altKey || !event.key) return false
+  const modified = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+  return Boolean(modified && 'Shift+' + event.key.toUpperCase() === TAB_BY_KEY.portal.shortcut)
 }
 
 export function isCycleNavigationEvent(event) {

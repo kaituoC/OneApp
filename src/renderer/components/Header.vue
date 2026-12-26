@@ -110,18 +110,19 @@ function hasFeaturedItem(group) {
   font-size: 12px;
 }
 .header-actions kbd { margin-left: 16px; font-size: 11px; }
-@media (max-width: 1120px) {
+@media (max-width: 1190px) {
   .workbench-header { gap: 14px; }
   .window-controls-space { margin-right: -14px; }
   .global-nav-item { padding: 0 8px; }
   .header-actions span, .header-actions kbd { display: none; }
 }
-@media (max-width: 940px) {
+@media (max-width: 990px) {
   .workbench-header { flex-basis: 52px; padding-right: 10px; }
   .global-nav-item > svg { display: none; }
   .global-nav-item { padding: 0 9px; min-height: 32px; }
 }
-@media (max-width: 810px) {
+@media (max-width: 875px) {
   .brand-copy { display: none; }
+  .global-nav-item { padding: 0 7px; }
 }
 </style>

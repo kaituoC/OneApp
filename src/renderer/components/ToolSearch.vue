@@ -2,26 +2,37 @@
   <AppDialog :open="isOpen" title="搜索工具" width="600px" initial-focus="input" dismiss-on-backdrop @close="isOpen = false">
     <template #lead><div class="search-field"><Search :size="20" /><input ref="input" v-model="query" placeholder="搜索工具、操作，或输入 +2天23小时" aria-label="工具关键词" @keydown="onKeydown" /></div></template>
     <div ref="resultsRef" class="search-results">
-      <p class="search-caption">{{ query ? '匹配的工具' : '全部工具' }}</p>
-      <button v-for="(item, i) in results" :key="item.id" :class="['search-result', { selected: i === index }]" @click="select(item)" @focus="index = i">
+      <p class="search-caption">{{ query ? '搜索结果' : '全部工具' }}</p>
+      <button v-for="(item, i) in results" :key="item.id" :title="item.url" :class="['search-result', { selected: i === index }]" @click="select(item)" @focus="index = i">
         <component :is="item.icon" :size="18" /><span>{{ item.label }}</span><small>{{ item.groupLabel }}</small><ArrowUpRight :size="15" />
       </button>
-      <p v-if="!results.length" class="search-empty">没有匹配的工具，试试“JSON”“时间”或“编码”。</p>
+      <p v-if="!results.length" class="search-empty">没有匹配的工具或网址</p>
     </div>
     <template #footer><span class="search-footer">↑ ↓ 选择 · Enter 打开 · Esc 关闭</span></template>
   </AppDialog>
 </template>
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import { Search, ArrowUpRight } from 'lucide-vue-next'
+import { Search, ArrowUpRight, Globe2 } from 'lucide-vue-next'
+import { searchLinks } from '../../shared/portal.js'
 import AppDialog from './AppDialog.vue'
 import { searchTools, SEARCH_ENTRIES } from '../utils/navigation.js'
 import { timeSearchCommand } from '../utils/timeArithmetic.js'
-const emit = defineEmits(['select'])
+const props = defineProps({ directory: Object })
+const emit = defineEmits(['select', 'visit'])
 const isOpen = ref(false), resultsRef = ref(null), input = ref(null), query = ref(''), index = ref(0)
 const results = computed(() => {
   const command = timeSearchCommand(query.value)
-  if (!command) return searchTools(query.value)
+  if (!command) {
+    const tools = searchTools(query.value)
+    if (!props.directory || !query.value.trim()) return tools
+    const websites = searchLinks(props.directory, query.value).map(link => ({
+      id: 'portal/link/' + link.id, linkId: link.id, icon: Globe2,
+      label: link.name, url: link.url,
+      groupLabel: (link.parent?.name || '网站') + ' · ' + (link.url.startsWith('http:') ? 'HTTP ' : '') + new URL(link.url).host
+    }))
+    return [...tools, ...websites]
+  }
   const task = SEARCH_ENTRIES.find(item => item.id === 'time/offset')
   return [{
     ...task, command, groupLabel: task.label,
@@ -35,7 +46,8 @@ function open() {
   isOpen.value = true
 }
 function select(item) {
-  emit('select', { key: item.key, subKey: item.subKey, command: item.command })
+  if (item.linkId) emit('visit', item.linkId)
+  else emit('select', { key: item.key, subKey: item.subKey, command: item.command })
   isOpen.value = false
 }
 function onKeydown(e) {
@@ -58,6 +70,7 @@ defineExpose({ open })
 .search-result{width:100%;display:flex;gap:12px;border:0;background:transparent;padding:12px;text-align:left;justify-content:flex-start}
 .search-result small{margin-left:auto;color:var(--text-muted)}
 .search-result span { overflow-wrap: anywhere; }
+.search-result small { max-width: 53%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-result small, .search-result svg { flex: none; }
 .search-result.selected{background:var(--accent-soft);color:var(--accent)}
 .search-empty{padding:26px 12px;color:var(--text-muted);font-size:13px}

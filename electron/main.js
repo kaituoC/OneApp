@@ -10,6 +10,7 @@ import { createCloseGuard } from './closeGuard.js'
 import { registerAgentWorkshopIpc } from './agentWorkshop/ipc.js'
 import { checkForUpdates, isUpdateCheckDue, resolveMessageBoxIconPath } from './appDialogs.js'
 import { createClipboardWriter } from './clipboard.js'
+import { createPortal } from './portal.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -31,6 +32,7 @@ const store = new Store({
 })
 
 const fileAccess = createFileAccess()
+const portal = createPortal(store, url => shell.openExternal(url))
 const clipboardWriter = createClipboardWriter({ clipboard, nativeImage })
 for (const key of ['workDir','agentWorkshop.repoDir']) {
   try { if (store.get(key)) fileAccess.grantDirectory(store.get(key)) } catch { /* 不存在的旧目录交给用户重新选择 */ }
@@ -302,6 +304,9 @@ handle('authorize-recent', async (event, target) => {
   if (result.canceled || !result.filePaths[0]) return {success:false,canceled:true}
   return {success:true,filePath:fileAccess.grantFile(result.filePaths[0])}
 }, validPath)
+handle('portal:read', () => portal.read())
+handle('portal:save', (_, directory) => portal.save(directory))
+handle('portal:open', (_, id) => portal.open(id), id => typeof id === 'string' && id.length <= 80)
 handle('get-store', () => {
   const settings = normalizeSettings(store.store)
   if (settings.workDir && fileAccess.canAccess(settings.workDir,{directory:true})) settings.workDir = fileAccess.requireAccess(settings.workDir,{directory:true})

@@ -1,5 +1,5 @@
 <template>
-  <AppDialog :open="!!dialog" :title="title" width="550px" @close="close">
+  <AppDialog :open="!!dialog" :title="title" width="550px" :dismiss-on-backdrop="dialog === 'children'" @close="close">
     <form v-if="editing" id="portal-form" class="edit-link" @submit.prevent="saveLink">
       <label>名称<input v-model="draft.name" maxlength="80" required data-dialog-focus class="portal-focus" :placeholder="parentId ? '例，使用文档' : '例，项目协作'" /></label>
       <label>网址<input v-model="draft.url" maxlength="8192" required placeholder="https://example.com" autocomplete="off" spellcheck="false" /></label>

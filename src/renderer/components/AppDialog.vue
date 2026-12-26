@@ -42,6 +42,12 @@ function onClose() {
   document.dispatchEvent(new Event('oneapp-dialog-closed'))
 }
 function onKeydown(event) {
+  // Electron 可能直接关闭原生 dialog，跳过 cancel，导致仍为打开状态的弹窗再次显示。
+  if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
+    event.preventDefault()
+    emit('close')
+    return
+  }
   if (event.key !== 'Tab') return
   const controls = [...dialog.value.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]')]
     .filter(el => el.tabIndex >= 0 && el.getClientRects().length)

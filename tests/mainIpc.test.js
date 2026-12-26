@@ -17,6 +17,19 @@ vi.mock('electron',()=>{
 })
 beforeAll(async()=>{await import('../electron/main.js');await Promise.resolve()})
 const event=()=>({sender:state.windows[0].webContents,senderFrame:state.windows[0].webContents.mainFrame})
+it('导航通过独立 IPC 读写目录并仅按已保存入口 ID 打开链接', async () => {
+ const {shell}=await import('electron')
+ const handlers=state.handlers
+ const site={id:'site',name:'示例',url:'http://work.example.org',group:'工作',children:[]}
+ const saved=handlers['portal:save'](event(),{sites:[site],favorites:[],version:1})
+ expect(handlers['portal:read'](event())).toEqual(saved)
+ expect(()=>handlers['portal:read']({})).toThrow()
+ expect(()=>handlers['portal:save'](event(),{sites:[],version:2})).toThrow()
+ await expect(handlers['portal:open'](event(),'http://example.org')).rejects.toThrow()
+ await handlers['portal:open'](event(),'site')
+ expect(shell.openExternal).toHaveBeenCalledWith('http://work.example.org/')
+ expect(()=>handlers['open-external'](event(),site.url)).toThrow()
+})
 it('生产页面 IPC 拒绝错误来源和非法参数，无写入',async()=>{
  const write=state.handlers['write-file'];expect(()=>write({...event(),sender:{}},'/tmp/a','data')).toThrow('请求来源')
  expect(()=>write(event(),'relative','data')).toThrow('请求来源');expect(state.write).not.toHaveBeenCalled()

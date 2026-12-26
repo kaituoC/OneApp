@@ -13,10 +13,19 @@ import {
   getNavigationTooltip,
   getShortcutSortValue,
   isCycleNavigationEvent,
+  isPortalNavigationEvent,
   isNumericNavigationEvent
 } from '../src/renderer/utils/navigation.js'
 
 describe('navigation metadata', () => {
+  it('导航使用独立快捷键，不抢占数字键和普通输入', () => {
+    const mac = { key: 'l', metaKey: true, shiftKey: true }
+    expect(isPortalNavigationEvent(mac, true)).toBe(true)
+    expect(isPortalNavigationEvent(mac, false)).toBe(false)
+    expect(isPortalNavigationEvent({ ...mac, shiftKey: false }, true)).toBe(false)
+    expect(isPortalNavigationEvent({ key: 'L', ctrlKey: true, shiftKey: true }, false)).toBe(true)
+    expect(isPortalNavigationEvent({ key: 'l', shiftKey: true }, true)).toBe(false)
+  })
   it('时间计算可以从任务栏和操作关键词直达', () => {
     const tasks = getGroupEntries('time')
     expect(tasks.map(x => x.subKey)).toEqual(['convert', 'offset', 'difference', 'cron', 'timezone'])
@@ -51,10 +60,13 @@ describe('navigation metadata', () => {
       'regex',
       'generator',
       'agent',
-      'settings'
+      'settings',
+      'portal'
     ])
 
     const data = NAV_ITEMS.find((item) => item.key === 'json')
+    expect(getNavigationTooltip(NAV_ITEMS.find(item => item.key === 'portal'), 'Cmd')).toContain('Cmd+Shift+L')
+    expect(searchTools('书签')[0].key).toBe('portal')
     expect(data.label).toBe('数据工具')
     expect(data.description).toContain('JSONPath')
     expect(data.description).toContain('SQL / XML')

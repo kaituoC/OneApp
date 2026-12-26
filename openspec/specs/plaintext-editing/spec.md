@@ -1,7 +1,7 @@
 # plaintext-editing Specification
 
 ## Purpose
-TBD - created by archiving change plaintext-support. Update Purpose after archive.
+定义统一编辑器对纯文本文件的识别、新建和打开方式，让 Markdown 与 HTML 以外的文件也能编辑，并在纯文本模式下隐藏预览。
 ## Requirements
 ### Requirement: Plaintext mode for unknown extensions
 

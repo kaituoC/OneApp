@@ -1,7 +1,7 @@
 # accessible-workbench-interactions Specification
 
 ## Purpose
-TBD - created by archiving change optimize-workbench-layout-interactions. Update Purpose after archive.
+规定工作台导航、菜单和操作控件的状态表达、键盘交互、焦点、对比度与滚动行为，让用户能识别当前选择并通过键盘完成操作。
 ## Requirements
 ### Requirement: 选择状态具有程序化语义
 

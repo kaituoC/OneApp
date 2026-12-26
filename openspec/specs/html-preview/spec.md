@@ -1,7 +1,7 @@
 # html-preview Specification
 
 ## Purpose
-TBD - created by archiving change add-html-editor. Update Purpose after archive.
+规定编辑器如何在隔离的 iframe 沙箱中展示 HTML 内容，限制用户文档中的脚本和样式对工作台及其他页面的影响。
 
 ## Requirements
 ### Requirement: HTML preview with iframe sandbox

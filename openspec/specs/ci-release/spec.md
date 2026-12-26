@@ -1,7 +1,7 @@
 # ci-release Specification
 
 ## Purpose
-TBD - created by archiving change add-ci-multiplatform-release. Update Purpose after archive.
+规定多平台安装包的构建触发条件、版本校验、产物命名和未签名构建要求，以及 GitHub Release 汇总安装包和中文更新说明的方式。
 ## Requirements
 ### Requirement: Tag-triggered multi-platform build
 

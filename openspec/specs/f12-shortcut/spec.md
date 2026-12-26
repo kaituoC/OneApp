@@ -1,7 +1,7 @@
 # f12-shortcut Specification
 
 ## Purpose
-TBD - created by archiving change f12-app-level-shortcut. Update Purpose after archive.
+限定 F12 切换开发者工具的生效范围，仅在开发运行且 OneApp 窗口获得焦点时响应，正式打包应用禁用该入口。
 
 ## Requirements
 

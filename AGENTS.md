@@ -236,7 +236,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `jsonPathHelper.js`：JSONPath 查询、匹配路径和值摘要归一化，基于 jsonpath-plus
 - `diffHelper.js`：diffTextUnified（git 风格）、diffTextSplit（并排对比）、diffStats — 使用 diff-match-patch 库
 - `timeHelper.js`：formatDate、parseDate、timestampToDate、dateToTimestamp、Cron 解析与未来执行时间计算、多时区对照
-- `timeArithmetic.js`：时长解析、搜索快捷推算、本地时刻加减与带方向的间隔。按整数秒计算，一天为 24 小时。
+- `timeArithmetic.js` 负责时长解析、搜索快捷推算、本地时刻加减与带方向的间隔。先合并年月按本地日历推算，超出目标月份的日期取月末，再按整数秒计算日时分秒，一天为 24 小时。
 - `fileHelper.js`：IPC 封装，包含路径校验
 - `regexHelper.js`：runRegex — 编译正则并执行匹配，返回 `{ success, matches/error }`，含捕获组位置/命名、命中计数与海量匹配截断；被 Web Worker 引用且可独立单元测试
 - `encodeHelper.js`：编码工具合集纯逻辑——base64Encode/Decode（TextEncoder 处理 UTF-8）、urlEncode/Decode、decodeJWT（三段拆分 + exp/iat/nbf 转可读时间，不验签）、hashAll（MD5 via js-md5 + SHA-1/256/512 via crypto.subtle，异步）、convertBase（BigInt 四进制联动）、unicodeEscape/Unescape（`\u` / `\u{}` / HTML 实体三格式），均返回 `{ success, result/error }`
@@ -261,7 +261,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `RegexTab.vue`：正则测试器，结构化 `/pattern/flags` 输入、实时匹配、编辑/高亮预览双区、捕获组多色、匹配结果列表（与预览双向 hover 联动）、右侧速查抽屉；结果区分隔条支持指针和键盘调节，匹配经 `useRegexMatcher` 在 Web Worker 中执行
 - `EncodeTab.vue`：编码工具合集，6 个子工具（Base64 / URL / JWT / Hash / 进制 / Unicode）由 context-bar 导航条切换；编解码类用「左源右果 + ⇄ 方向」实时计算，Hash 异步（generation 计数防过期响应），进制四框联动，纯逻辑全在 `encodeHelper.js`
 - `GeneratorTab.vue`：生成器合集，子工具（UUID、随机密码、Lorem、二维码）由 context-bar 导航条切换，页内无横向子工具栏，纯逻辑在 `generatorHelper.js`
-- `TimeTab.vue`：时间转换、时间加减、时间差、Cron、多时区五个独立子任务。TimeOverview 共享实时时钟，TimeCalculator 管理加减、时间差和搜索快捷推算，TimeInput 提供手填及日历选择。各任务保留会话输入和结果，Cron 初始展示默认表达式解释及未来五次。
+- `TimeTab.vue` 包含时间转换、时间加减、时间差、Cron、多时区五个独立子任务。TimeOverview 共享实时时钟，TimeCalculator 管理年月日时分秒分项输入、时间差和搜索快捷推算，TimeInput 提供手填及日历选择。各任务保留会话输入和结果，Cron 初始展示默认表达式解释及未来五次。
 - `AgentWorkshopTab.vue`：Agent 研讨室标签，仅从现有前端状态派生「准备 / 运行 / 结果」三阶段；准备阶段展示配置与启动，运行/结果阶段展示进度和 Markdown 时间线；经 `window.electronAPI.agentWorkshop` 调用主进程，订阅 `agent-discussion:event` 事件流（卸载时取消订阅），用 `activeRunId` 区分本会话运行与恢复查看的旧记录，不改变 IPC、编排和持久化语义
 - `SettingsTab.vue`：以常用设置、最近文件、快捷键、关于四个分区组织工作目录、主题、字号、平台感知快捷键、electron-store 持久化、GitHub Release 更新检查与统一消息弹窗结果展示。
 

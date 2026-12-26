@@ -24,7 +24,7 @@ const validators = {
   updateCheckOnLaunch: v => typeof v === 'boolean',
   recentTabByGroup: v => object(v) && Object.keys(v).length <= 10 && Object.entries(v).every(([k,val]) => ['workspace','transform','inspect','encoding','time','generate','ai','system'].includes(k) && ['editor','json','diff','text','regex','encode','time','generator','agent','settings'].includes(val))
 }
-export function validateSettingsPatch(data) { return object(data) && Object.entries(data).every(([key, value]) => validators[key]?.(value)) }
+export function validateSettingsPatch(data) { return object(data) && Object.entries(data).every(([key, value]) => Object.hasOwn(validators, key) && validators[key](value)) }
 export function normalizeSettings(data = {}) {
   const defaults = { workDir:'', theme:'dark', fontSize:14, recentFiles:[], updateCheckOnLaunch:false, startOnPortal:false, recentTabByGroup:{} }
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, validators[key](data[key]) ? data[key] : fallback]))

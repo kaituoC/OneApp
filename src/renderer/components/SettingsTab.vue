@@ -89,12 +89,14 @@
     <section v-show="activeSection === 'about'" class="setting-section">
       <h3 class="section-title">关于</h3>
       <div class="about-info">
-        <p>OneApp v{{ version }}</p>
-        <p>构建于 {{ buildDate }}</p>
-        <p class="github-link">
-          <button class="link" @click="openGitHub">GitHub: kaituoC/OneApp</button>
-          - 如果觉得有用，欢迎 Star 支持
-        </p>
+        <div class="app-identity">
+          <img src="../../../electron/assets/brand.png" width="48" height="48" alt="" draggable="false" />
+          <div>
+            <strong>OneApp</strong>
+            <p>v{{ version }} · 构建于 {{ buildDate }}</p>
+          </div>
+        </div>
+        <button class="project-link" @click="openGitHub">在 GitHub 上查看项目</button>
         <button class="check-update" @click="checkUpdate" :disabled="checkingUpdate">
           {{ checkingUpdate ? '检查中...' : '检查更新' }}
         </button>
@@ -111,6 +113,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import { FolderOpen, Monitor, Moon, Palette, Sun } from 'lucide-vue-next'
+import { PROJECT_URL } from '../../shared/projectLinks.js'
 import UpdateDialog from './UpdateDialog.vue'
 import { chooseDirectory } from '../utils/fileHelper.js'
 import { CYCLE_SHORTCUTS, IS_MAC, SHORTCUT_MODIFIER, formatShortcut, TAB_BY_KEY } from '../utils/navigation.js'
@@ -198,7 +201,7 @@ const unsubscribeUpdateAvailable = window.electronAPI.updates.onAvailable((resul
 onUnmounted(() => unsubscribeUpdateAvailable?.())
 
 function openGitHub() {
-  window.electronAPI.openExternal('https://github.com/kaituoC/OneApp')
+  window.electronAPI.openExternal(PROJECT_URL)
 }
 </script>
 
@@ -343,22 +346,10 @@ function openGitHub() {
   color: var(--accent);
   white-space: nowrap;
 }
-.about-info p {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-}
-.github-link .link {
-  color: var(--accent);
-  text-decoration: none;
-  cursor: pointer;
-}
-.github-link .link:hover {
-  text-decoration: underline;
-}
-.check-update {
-  margin-top: 8px;
-}
+.app-identity { display: flex; align-items: center; gap: 10px; margin: 0 0 16px -4px; }
+.app-identity strong { font-size: 18px; letter-spacing: -.4px; }
+.app-identity p { font-size: 13px; color: var(--text-secondary); margin: 3px 0 0; }
+.project-link { color: var(--accent); margin: 0 8px 4px 0; }
 .update-launch-toggle {
   display: flex;
   align-items: center;

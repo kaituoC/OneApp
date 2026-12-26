@@ -22,3 +22,12 @@ coverage/
 
 # 本地 Review、交互原型与临时方案
 /doc_local/
+
+# 本地凭据、签名资料与配置
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.key
+*.pem
+*.mobileprovision

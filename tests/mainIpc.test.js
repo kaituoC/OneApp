@@ -1,7 +1,12 @@
 import {beforeAll,it,expect,vi} from 'vitest'
 import {pathToFileURL} from 'node:url'
 const state=vi.hoisted(()=>({handlers:{},windows:[],save:vi.fn(),write:vi.fn(),clipboard:{writeText:vi.fn(),writeImage:vi.fn()},stat:vi.fn(()=>({isFile:()=>true})),loadFail:false,printFail:false,data:{},fileAccess:{grantFile:vi.fn(),grantDirectory:vi.fn(),requireAccess:vi.fn(p=>p),canAccess:vi.fn(()=>true)}}))
-vi.mock('electron-store',()=>({default:class{constructor({defaults}){state.data={...defaults}}get(k){return state.data[k]}set(k,v){state.data[k]=v}get store(){return state.data}}}))
+vi.mock('electron-store',()=>({default:class{constructor({defaults}){state.data={...defaults}}get(k){return state.data[k]}set(k,v){
+  if (typeof k === 'object') {
+    Object.assign(state.data,k)
+    state.lastSettingsPatch = k
+  } else state.data[k]=v
+}get store(){return state.data}}}))
 vi.mock('fs',()=>({default:{existsSync:()=>false,statSync:state.stat,accessSync:vi.fn(),constants:{R_OK:4},writeFileSync:state.write,readFileSync:()=>'',promises:{readdir:async()=>[]}}}))
 vi.mock('../electron/fileAccess.js',()=>({createFileAccess:()=>state.fileAccess}))
 vi.mock('../electron/agentWorkshop/ipc.js',()=>({registerAgentWorkshopIpc:()=>({isActive:()=>false})}))
@@ -80,4 +85,13 @@ it('复制接口拒绝错误 sender、子 frame 和页面来源，拒绝非法�
  expect(Object.keys(state.handlers).filter(k=>k.startsWith('clipboard-')).sort()).toEqual(['clipboard-write-png','clipboard-write-text'])
  const policy=state.windows[0].webContents.session.setPermissionRequestHandler.mock.calls[0][0]
  const callback=vi.fn();policy(event().sender,'clipboard-read',callback);expect(callback).toHaveBeenCalledWith(false)
+})
+
+it('批量保存偏好，跳过未变化字段及重复写入', () => {
+  const save = state.handlers['set-store']
+  save(event(), { theme: 'light', fontSize: 18, workDir: '' })
+  expect(state.lastSettingsPatch).toEqual({ theme: 'light', fontSize: 18 })
+  const saved = state.lastSettingsPatch
+  save(event(), { theme: 'light', fontSize: 18 })
+  expect(state.lastSettingsPatch).toBe(saved)
 })

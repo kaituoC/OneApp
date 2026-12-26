@@ -5,7 +5,7 @@ import {
   findReleaseAsset,
   isSafeGitHubUrl,
   summarizeReleaseNotes
-} from '../src/renderer/utils/updateHelper.js'
+} from '../src/shared/updateHelper.js'
 
 describe('updateHelper version comparison', () => {
   it('按语义化版本数字顺序比较版本', () => {

@@ -3,7 +3,7 @@
     <div v-if="isMac" class="window-controls-space" aria-hidden="true"></div>
 
     <div class="brand" aria-label="OneApp">
-      <component :is="WORKBENCH_ICON" class="brand-icon" :size="29" aria-hidden="true" />
+      <img class="brand-icon" src="../../../electron/assets/brand.png" width="36" height="36" alt="" draggable="false" />
       <div class="brand-copy">
         <div class="brand-name">OneApp</div>
       </div>
@@ -64,14 +64,7 @@ function hasFeaturedItem(group) {
 .window-controls-space { flex: 0 0 78px; margin: 0 -24px 0 -18px; }
 .brand, .global-nav, .header-actions { display: flex; align-items: center; }
 .brand { gap: 9px; font-weight: 750; letter-spacing: -.55px; font-size: 18px; }
-.brand-icon {
-  padding: 4px;
-  stroke-width: 2.4;
-  border-radius: 9px;
-  color: white;
-  background: linear-gradient(140deg, #ad91ff, #6742df 75%);
-  box-shadow: 0 3px 14px var(--accent-soft-strong), inset 0 1px 0 #ffffff55;
-}
+.brand-icon { display: block; margin: 0 -3px; }
 .global-nav {
   min-width: 0;
   flex: 1;

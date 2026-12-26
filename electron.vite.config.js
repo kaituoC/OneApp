@@ -1,7 +1,7 @@
 import { defineConfig } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
-import { copyFileSync, mkdirSync, existsSync } from 'fs'
+import { copyFileSync, mkdirSync } from 'fs'
 
 export default defineConfig({
   main: {
@@ -13,18 +13,12 @@ export default defineConfig({
       }
     },
     plugins: [{
-        name: 'copy-assets',
-        closeBundle() {
-          const outDir = resolve(__dirname, 'out/main/assets')
-          const srcDir = resolve(__dirname, 'electron/assets')
-          if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true })
-          if (existsSync(srcDir)) {
-            for (const file of ['icon.icns', 'icon.png', 'icon.svg']) {
-              const src = resolve(srcDir, file)
-              if (existsSync(src)) copyFileSync(src, resolve(outDir, file))
-            }
-          }
-        }
+      name: 'copy-app-icon',
+      closeBundle() {
+        const dir = resolve(__dirname, 'out/main/assets')
+        mkdirSync(dir, { recursive: true })
+        copyFileSync(resolve(__dirname, 'electron/assets/icon.png'), resolve(dir, 'icon.png'))
+      }
     }]
   },
   preload: {

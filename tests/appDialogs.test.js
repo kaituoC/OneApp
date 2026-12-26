@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   checkForUpdates,
   isUpdateCheckDue,
-  resolveMessageBoxIconPath
+  resolveAppIconPath
 } from '../electron/appDialogs.js'
 
 describe('appDialogs icon path', () => {
   it('开发环境优先使用 electron/assets/icon.png', () => {
-    const iconPath = resolveMessageBoxIconPath({
+    const iconPath = resolveAppIconPath({
       isDev: true,
       dirname: '/repo/out/main',
       existsSync: (candidate) => candidate.endsWith('/electron/assets/icon.png')
@@ -17,7 +17,7 @@ describe('appDialogs icon path', () => {
   })
 
   it('生产环境使用打包后的 assets/icon.png', () => {
-    const iconPath = resolveMessageBoxIconPath({
+    const iconPath = resolveAppIconPath({
       isDev: false,
       dirname: '/repo/out/main',
       existsSync: (candidate) => candidate.endsWith('/assets/icon.png')
@@ -27,7 +27,7 @@ describe('appDialogs icon path', () => {
   })
 
   it('图标不存在时返回空值以安全降级', () => {
-    const iconPath = resolveMessageBoxIconPath({
+    const iconPath = resolveAppIconPath({
       isDev: true,
       dirname: '/repo/out/main',
       existsSync: () => false

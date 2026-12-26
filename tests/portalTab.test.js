@@ -43,6 +43,30 @@ afterEach(() => {
   delete window.electronAPI
 })
 
+it('点击二级菜单外部关闭并恢复焦点，点击弹窗内或编辑时不会误关', async () => {
+  const trigger = label('搜狗 的二级菜单')
+  trigger.focus()
+  await click(trigger)
+  const dialog = select('dialog[open]')
+  dialog.getBoundingClientRect = () => new DOMRect(100, 100, 550, 380)
+  const clickAt = async (clientX, clientY) => {
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+    await flush()
+  }
+  await clickAt(120, 120)
+  expect(dialog.open).toBe(true)
+  await click(label('编辑 微信'))
+  await fill(select('#portal-form input'), '未保存的名称')
+  await clickAt(50, 200)
+  expect(select('#portal-form input').value).toBe('未保存的名称')
+  await click(button('取消'))
+  await clickAt(50, 200)
+  expect(dialog.open).toBe(false)
+  expect(document.activeElement).toBe(trigger)
+  expect(visit).not.toHaveBeenCalled()
+  expect(api.portal.save).not.toHaveBeenCalled()
+})
+
 it('主页和子项独立直达，编辑、常用排序、删除与取消不会打开网页', async () => {
   const github = () => directory.value.sites.find(site => site.id === 'github')
   await click(label('GitHub 的二级菜单').closest('article').querySelector('.launch'))

@@ -56,7 +56,7 @@ workbench-shell 定义 OneApp 刷新后的应用壳结构：通过顶部分组 n
 
 ### Requirement: Context shell surface
 
-Workbench shell SHALL 围绕当前工具提供一致的 context 和 status surface。context bar 承载当前分组的工具导航（工具与子工具 chips），页面标题呈现当前任务、说明与快捷键，chip tooltip 补充入口说明；顶栏提供独立主题按钮，字号在设置页调整。
+Workbench shell SHALL 围绕当前工具提供一致的 context 和 status surface。context bar 承载当前分组的工具导航（工具与子工具 chips），多任务分类以带图标的选中入口作为可见标题，保留语义标题，单任务分类显示独立标题，快捷键在同一行展示，chip tooltip 补充入口说明；顶栏提供独立主题按钮，字号在设置页调整。
 
 #### Scenario: 当前工具上下文可见
 - **WHEN** 任意一级工具处于激活状态
@@ -76,7 +76,7 @@ Workbench shell SHALL 围绕当前工具提供一致的 context 和 status surfa
 
 #### Scenario: 时间工具摘要包含 Cron 和多时区能力
 - **WHEN** 用户查看时间工具导航说明或上下文摘要
-- **THEN** 系统可体现时间工具除日期与时间戳转换外，还包含 Cron 表达式解释和多时区对照能力
+- **THEN** 系统可体现时间工具除日期与时间戳转换外，还包含时间加减、时间差、Cron 表达式解释和多时区对照能力
 
 ### Requirement: 专业 theme system
 
@@ -128,7 +128,7 @@ Workbench shell SHALL 为每个一级工具定义唯一的主要纵向滚动区�
 
 #### Scenario: 导航与任务标题清晰可辨
 - **WHEN** 用户查看主导航
-- **THEN** 一级导航入口显示文字 label，当前页面标题提供对应工具 icon；搜索、主题与设置使用可访问的图标按钮
+- **THEN** 一级导航入口显示文字 label，当前任务的可见标题提供对应工具 icon；搜索、主题与设置使用可访问的图标按钮
 
 #### Scenario: 紧凑控件仍可理解
 - **WHEN** 某个命令主要通过图标表示

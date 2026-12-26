@@ -1,31 +1,31 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title>OneApp Icon</title>
-  <style>
-    body { background: #1a1a2e; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-    .icon-container { display: flex; gap: 40px; align-items: center; }
-    .icon { border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
-    .label { color: #fff; text-align: center; margin-top: 10px; font-family: sans-serif; }
-  </style>
-</head>
-<body>
-  <div class="icon-container">
-    <div>
-      <img class="icon" src="icon.png" width="256" height="256">
-      <p class="label">256x256 (macOS)</p>
-    </div>
-    <div>
-      <img class="icon" src="icon.png" width="128" height="128">
-      <p class="label">128x128</p>
-    </div>
-    <div>
-      <img class="icon" src="icon.png" width="64" height="64">
-      <p class="label">64x64 (Windows)</p>
-    </div>
-  </div>
-  <p style="color:#666;position:fixed;bottom:20px;text-align:center;width:100%;">
-    右键点击图标 → 复制图像，然后粘贴到图像编辑器中保存为 PNG
-  </p>
-</body>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OneApp · 图标预览</title>
+<style>
+  body { margin:0; font:14px system-ui; text-align:center; color:#1c2136; background:#f4f6fb; }
+  section { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; padding:3vw; gap:24px; }
+  section:last-child { background:#161925; color:#e6eaff; }
+  figure { margin:0; display:grid; justify-items:center; align-items:center; gap:14px; }
+  figcaption { font:13px ui-monospace,monospace; opacity:.8; }
+</style>
+<h1>OneApp</h1>
+<script>
+  for (const theme of ['浅色', '深色']) {
+    const section = document.createElement('section')
+    section.setAttribute('aria-label',theme)
+    for (const size of [256,128,64,48,32,24,16]) {
+      const figure = document.createElement('figure')
+      const image = new Image(size,size)
+      image.src = 'icon.png'
+      image.alt = 'OneApp'
+      const label = document.createElement('figcaption')
+      label.textContent = size + ' px'
+      figure.append(image,label)
+      section.append(figure)
+    }
+    document.body.append(section)
+  }
+</script>
 </html>

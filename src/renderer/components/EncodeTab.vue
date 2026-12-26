@@ -6,8 +6,8 @@
       <!-- Base64 -->
       <div v-show="tool === 'base64'" class="pane">
         <div class="pane-toolbar tool-panel">
-          <span class="direction-status">当前方向：{{ b64Dir === 'encode' ? '文本 → Base64' : 'Base64 → 文本' }}</span>
-          <button class="dir-btn" :aria-label="b64Dir === 'encode' ? '切换为 Base64 解码' : '切换为 Base64 编码'" @click="b64Dir = b64Dir === 'encode' ? 'decode' : 'encode'">
+          <span class="direction-status">{{ b64Dir === 'encode' ? '文本 → Base64' : 'Base64 → 文本' }}</span>
+          <button class="dir-btn primary" :aria-label="b64Dir === 'encode' ? '切换为 Base64 解码' : '切换为 Base64 编码'" @click="b64Dir = b64Dir === 'encode' ? 'decode' : 'encode'">
             <ArrowLeftRight :size="14" aria-hidden="true" />切换方向
           </button>
         </div>
@@ -28,7 +28,7 @@
               </button>
               <OverflowMenu v-if="b64Result.success && b64Result.result" label="发送到" :items="sendTargets" @select="handleSendTo" />
             </div>
-            <div v-if="!b64Input" class="tool-empty-state encode-empty">输入{{ b64Dir === 'encode' ? '文本' : ' Base64' }}后实时显示结果</div>
+            <div v-if="!b64Input" class="tool-empty-state encode-empty"><Binary :size="32" :stroke-width="1.5" aria-hidden="true" />输入{{ b64Dir === 'encode' ? '文本' : ' Base64' }}后实时显示结果</div>
             <textarea v-else :value="b64Result.success ? b64Result.result : ''" class="io" aria-label="编码输出结果" readonly spellcheck="false"></textarea>
             <div v-if="!b64Result.success" class="err tool-status-chip error">{{ b64Result.error }}</div>
           </div>
@@ -38,8 +38,8 @@
       <!-- URL -->
       <div v-show="tool === 'url'" class="pane">
         <div class="pane-toolbar tool-panel">
-          <span class="direction-status">当前方向：{{ urlDir === 'encode' ? '文本 → URL 编码' : 'URL 编码 → 文本' }}</span>
-          <button class="dir-btn" :aria-label="urlDir === 'encode' ? '切换为 URL 解码' : '切换为 URL 编码'" @click="urlDir = urlDir === 'encode' ? 'decode' : 'encode'">
+          <span class="direction-status">{{ urlDir === 'encode' ? '文本 → URL 编码' : 'URL 编码 → 文本' }}</span>
+          <button class="dir-btn primary" :aria-label="urlDir === 'encode' ? '切换为 URL 解码' : '切换为 URL 编码'" @click="urlDir = urlDir === 'encode' ? 'decode' : 'encode'">
             <ArrowLeftRight :size="14" aria-hidden="true" />切换方向
           </button>
         </div>
@@ -60,7 +60,7 @@
               </button>
               <OverflowMenu v-if="urlResult.success && urlResult.result" label="发送到" :items="sendTargets" @select="handleSendTo" />
             </div>
-            <div v-if="!urlInput" class="tool-empty-state encode-empty">输入{{ urlDir === 'encode' ? '文本' : ' URL 编码' }}后实时显示结果</div>
+            <div v-if="!urlInput" class="tool-empty-state encode-empty"><Link :size="32" :stroke-width="1.5" aria-hidden="true" />输入{{ urlDir === 'encode' ? '文本' : ' URL 编码' }}后实时显示结果</div>
             <textarea v-else :value="urlResult.success ? urlResult.result : ''" class="io" aria-label="编码输出结果" readonly spellcheck="false"></textarea>
             <div v-if="!urlResult.success" class="err tool-status-chip error">{{ urlResult.error }}</div>
           </div>
@@ -70,8 +70,8 @@
       <!-- Unicode -->
       <div v-show="tool === 'unicode'" class="pane">
         <div class="pane-toolbar tool-panel">
-          <span class="direction-status">当前方向：{{ uniDir === 'encode' ? '原文 → Unicode 转义' : 'Unicode 转义 → 原文' }}</span>
-          <button class="dir-btn" :aria-label="uniDir === 'encode' ? '切换为 Unicode 反转义' : '切换为 Unicode 转义'" @click="uniDir = uniDir === 'encode' ? 'decode' : 'encode'">
+          <span class="direction-status">{{ uniDir === 'encode' ? '原文 → Unicode 转义' : 'Unicode 转义 → 原文' }}</span>
+          <button class="dir-btn primary" :aria-label="uniDir === 'encode' ? '切换为 Unicode 反转义' : '切换为 Unicode 转义'" @click="uniDir = uniDir === 'encode' ? 'decode' : 'encode'">
             <ArrowLeftRight :size="14" aria-hidden="true" />切换方向
           </button>
           <label v-if="uniDir === 'encode'" class="fmt-label">
@@ -99,7 +99,7 @@
                 复制
               </button>
             </div>
-            <div v-if="!uniInput" class="tool-empty-state encode-empty">输入{{ uniDir === 'encode' ? '原文' : '转义文本' }}后实时显示结果</div>
+            <div v-if="!uniInput" class="tool-empty-state encode-empty"><WholeWord :size="32" :stroke-width="1.5" aria-hidden="true" />输入{{ uniDir === 'encode' ? '原文' : '转义文本' }}后实时显示结果</div>
             <textarea v-else :value="uniResult.success ? uniResult.result : ''" class="io" aria-label="编码输出结果" readonly spellcheck="false"></textarea>
             <div v-if="!uniResult.success" class="err tool-status-chip error">{{ uniResult.error }}</div>
           </div>
@@ -173,7 +173,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, nextTick } from 'vue'
-import { ArrowLeftRight, Copy } from 'lucide-vue-next'
+import { ArrowLeftRight, Copy, Binary, Link, WholeWord } from 'lucide-vue-next'
 import OverflowMenu from './OverflowMenu.vue'
 import { useInputUndo } from '../composables/useInputUndo.js'
 import { useCopyToast } from '../composables/useCopyToast.js'
@@ -346,12 +346,10 @@ useRegisterInput('encode', sub => ({ base64: b64Input.value, url: urlInput.value
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-primary);
 }
 .work-area {
   flex: 1;
   overflow: auto;
-  padding: 12px;
   min-width: 0;
 }
 .pane {
@@ -364,7 +362,11 @@ useRegisterInput('encode', sub => ({ base64: b64Input.value, url: urlInput.value
   align-items: center;
   gap: 16px;
   margin-bottom: 12px;
-  padding: 10px 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
   flex-wrap: wrap;
 }
 .dir-btn {
@@ -404,14 +406,14 @@ useRegisterInput('encode', sub => ({ base64: b64Input.value, url: urlInput.value
   justify-content: space-between;
   font-size: 12px;
   color: var(--text-secondary);
-  min-height: 34px;
-  font-weight: 700;
+  min-height: 46px;
+  font-weight: 600;
 }
 .io {
   flex: 1;
   width: 100%;
   resize: none;
-  background: var(--bg-primary);
+  background: var(--surface);
   border: none;
   border-radius: 0;
   color: var(--text-primary);
@@ -421,13 +423,15 @@ useRegisterInput('encode', sub => ({ base64: b64Input.value, url: urlInput.value
   line-height: 1.5;
   box-sizing: border-box;
 }
-.io[readonly] {
-  background: var(--bg-primary);
-}
+.io[readonly] { background: var(--surface); }
 .encode-empty {
   flex: 1;
-  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
 }
+.encode-empty svg { color: var(--accent); }
 .swap-btn {
   align-self: center;
 }

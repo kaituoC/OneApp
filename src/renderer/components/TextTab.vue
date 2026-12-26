@@ -5,6 +5,9 @@
         <label class="text-operation">处理方式 <select aria-label="文本处理方式" :value="tool" @change="emit('select-sub-tool', $event.target.value)"><option value="case">大小写 / 命名风格</option><option value="sort">排序</option><option value="dedupe">去重</option></select></label>
         <template v-if="tool === 'case'">
           <button class="primary" @click="runCase('upper')">大写</button>
+          <button @click="runCase('lower')">小写</button>
+          <button @click="runCase('camel')">camelCase</button>
+          <button @click="runCase('snake')">snake_case</button>
           <OverflowMenu label="更多转换" :items="caseSecondaryActions" @select="runCase" />
         </template>
         <template v-else-if="tool === 'sort'">
@@ -19,11 +22,14 @@
       <div class="content">
         <div class="panel tool-panel">
           <div class="panel-header tool-panel-header">
-            <span class="tool-panel-title">输入文本</span>
-            <span class="tool-panel-meta">{{ stats.characters.toLocaleString() }} 字符 · {{ stats.words.toLocaleString() }} 词 · {{ stats.lines.toLocaleString() }} 行</span>
+            <span class="tool-panel-title"><FileInput :size="15" aria-hidden="true" />输入文本</span>
+            <span class="tool-panel-actions">
+              <span class="tool-panel-meta">{{ stats.characters.toLocaleString() }} 字符 · {{ stats.words.toLocaleString() }} 词 · {{ stats.lines.toLocaleString() }} 行</span>
+              <button v-if="canUndo" @click="undo">撤销输入操作</button>
+            </span>
           </div>
           <EditorWithLineNumbers
-            v-model="input"
+            v-model="input" label="输入文本"
             :font-size="fontSize"
             placeholder="在此粘贴待处理文本..."
           />
@@ -31,21 +37,20 @@
 
         <div class="panel tool-panel">
           <div class="panel-header tool-panel-header">
-            <span class="tool-panel-title">{{ outputTitle }}</span>
+            <span class="tool-panel-title"><FileOutput :size="15" aria-hidden="true" />{{ outputTitle }}</span>
             <span class="tool-panel-actions">
               <span :class="['tool-status-chip', hasError ? 'error' : output ? 'success' : '']" role="status" aria-live="polite">
                 {{ resultStale ? '待更新' : statusChip }}
               </span>
               <button @click="copyResult" :disabled="!output || hasError || resultStale">复制</button>
               <OverflowMenu v-if="output && !hasError && !resultStale" label="发送到" :items="sendTargets" @select="handleSendTo" />
-              <button v-if="canUndo" @click="undo">撤销输入操作</button>
-            <button @click="clearAll" :disabled="!input && !output">清空</button>
+              <button @click="clearAll" :disabled="!input && !output">清空</button>
             </span>
           </div>
 
-        <div v-if="hasError" class="tool-error-message" role="alert">{{ statusMessage }}</div>
+          <div v-if="hasError" class="tool-error-message" role="alert">{{ statusMessage }}</div>
           <EditorWithLineNumbers
-            v-model="output"
+            v-model="output" label="输出结果"
             :font-size="fontSize"
             readonly
             :class="{ 'error-output': hasError }"
@@ -57,7 +62,10 @@
           </div>
         </div>
       </div>
-
+      <div v-if="input" class="text-metrics">
+        <span>UTF-8 &nbsp;{{ stats.bytes.toLocaleString() }} 字节</span>
+        <span>非空行 &nbsp;{{ stats.nonEmptyLines.toLocaleString() }}</span>
+      </div>
     </section>
 
     <div v-if="copyMessage" role="status" aria-live="polite" class="tool-copy-toast">{{ copyMessage }}</div>
@@ -66,6 +74,7 @@
 
 <script setup>
 import { computed, ref, watch, nextTick } from 'vue'
+import { FileInput, FileOutput } from 'lucide-vue-next'
 import EditorWithLineNumbers from './EditorWithLineNumbers.vue'
 import OverflowMenu from './OverflowMenu.vue'
 import { useInputUndo } from '../composables/useInputUndo.js'
@@ -96,7 +105,7 @@ const CASE_OPTIONS = [
   { key: 'kebab', label: 'kebab-case' }
 ]
 const caseSecondaryActions = CASE_OPTIONS
-  .filter((option) => option.key !== 'upper')
+  .filter(option => !['upper', 'lower', 'camel', 'snake'].includes(option.key))
 
 const emit = defineEmits(['select-sub-tool'])
 const tool = ref(VALID_TOOLS.includes(props.subTool) ? props.subTool : 'case')
@@ -211,7 +220,6 @@ function clearAll() {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-primary);
 }
 
 .work-area {
@@ -228,7 +236,6 @@ function clearAll() {
   gap: 12px;
   min-height: 0;
   overflow: hidden;
-  padding: 12px;
 }
 
 .panel {
@@ -238,6 +245,7 @@ function clearAll() {
   min-width: 0;
 }
 
+.text-metrics { display: flex; gap: 20px; padding-top: 10px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .result-summary {
   flex: none;
   padding: 8px 10px;

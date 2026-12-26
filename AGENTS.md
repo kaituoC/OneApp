@@ -11,7 +11,7 @@ OneApp 是一个基于 Electron + Vue 3 的桌面开发工具应用，集成：
 - 文本对比：并排 / 统一 diff，滚动同步与差异统计
 - 文本处理：统计、大小写/命名风格转换、按行排序、按行去重
 - 生成器：UUID v4 单个/批量生成、随机密码、Lorem 占位文本、二维码 PNG 生成
-- 时间工具：实时当前时间概览、时间戳互转、多格式输出、标准 5 位 Cron 表达式解释、多时区对照
+- 时间工具：本地时钟、时间戳互转、多格式输出、时间加减、时间差、标准 5 位 Cron 表达式解释、多时区对照
 - 正则测试器：`/pattern/flags` 输入、Web Worker 实时匹配、捕获组高亮、速查抽屉
 - 编码工具合集：Base64、URL、JWT、Hash、进制、Unicode
 - Agent 研讨室：多个本地 AI agent 以只读方式研讨本地仓库、交叉评审并输出实现方案
@@ -226,6 +226,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `jsonPathHelper.js`：JSONPath 查询、匹配路径和值摘要归一化，基于 jsonpath-plus
 - `diffHelper.js`：diffTextUnified（git 风格）、diffTextSplit（并排对比）、diffStats — 使用 diff-match-patch 库
 - `timeHelper.js`：formatDate、parseDate、timestampToDate、dateToTimestamp、Cron 解析与未来执行时间计算、多时区对照
+- `timeArithmetic.js`：时长解析、搜索快捷推算、本地时刻加减与带方向的间隔。按整数秒计算，一天为 24 小时。
 - `fileHelper.js`：IPC 封装，包含路径校验
 - `regexHelper.js`：runRegex — 编译正则并执行匹配，返回 `{ success, matches/error }`，含捕获组位置/命名、命中计数与海量匹配截断；被 Web Worker 引用且可独立单元测试
 - `encodeHelper.js`：编码工具合集纯逻辑——base64Encode/Decode（TextEncoder 处理 UTF-8）、urlEncode/Decode、decodeJWT（三段拆分 + exp/iat/nbf 转可读时间，不验签）、hashAll（MD5 via js-md5 + SHA-1/256/512 via crypto.subtle，异步）、convertBase（BigInt 四进制联动）、unicodeEscape/Unescape（`\u` / `\u{}` / HTML 实体三格式），均返回 `{ success, result/error }`
@@ -239,7 +240,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `ToolSearch.vue`：工具与操作关键词搜索，支持方向键、Enter、Esc 与焦点恢复。
 - `useSendTo.js` / `TransferDialog.vue`：跨工具发送保留原目标集合；目标已有输入时确认替换、追加或取消，长度上限继续生效。
 - `App.vue`：根组件，管理编辑器、数据、文本、编码、时间、生成、研讨室七类入口与独立设置；context-bar 直接显示具体任务，不重复父工具；维护最近工具、会话级子工具选择、主题、字号、最近文件和快捷键。macOS 使用 `Cmd+1-9/0`，Windows/Linux 使用 `Ctrl+1-9/0`；全平台 `Ctrl+Tab` / `Ctrl+Shift+Tab` 循环，`Cmd/Ctrl+K` 搜索；不拦截 macOS `Cmd+Tab`。
-- `Header.vue` / `ContextNav.vue`：顶部七类文字导航与直接任务 chips，设置、搜索和主题独立；窄宽度可横向查看，保留 tooltip、accessible name 与键盘操作。当前任务图标、标题和说明在页面标题展示。
+- `Header.vue` / `ContextNav.vue`：顶部七类导航，设置、搜索和主题独立。多任务分类的选中入口兼作可见标题，单任务分类保留图标和说明。窄窗口可横向查看，保留 tooltip、accessible name 与键盘操作。
 - `StatusBar.vue`：底部状态栏，必须覆盖全部一级工具名称。
 - `EditorTab.vue`：默认首个工具；Markdown/HTML 默认目录、编辑、预览左右三栏，各栏独立开关，目录支持上下和左右滚动。按后缀切换 Markdown/HTML/纯文本；保留打开、保存、新建、导出、语法帮助和预览联动。`useEditorFile` 保留已命名文件的未保存草稿，防止迟到的读取覆盖新选择。
 - `EditorWithLineNumbers.vue`：默认视觉软换行的复用 textarea，长串可折行且保留原文；只编号逻辑行，文本与测量镜像共用排版规则，尺寸/字号变化后合并重测，并补偿横向滚动条以同步行号。
@@ -251,7 +252,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `RegexTab.vue`：正则测试器，结构化 `/pattern/flags` 输入、实时匹配、编辑/高亮预览双区、捕获组多色、匹配结果列表（与预览双向 hover 联动）、右侧速查抽屉；结果区分隔条支持指针和键盘调节，匹配经 `useRegexMatcher` 在 Web Worker 中执行
 - `EncodeTab.vue`：编码工具合集，6 个子工具（Base64 / URL / JWT / Hash / 进制 / Unicode）由 context-bar 导航条切换；编解码类用「左源右果 + ⇄ 方向」实时计算，Hash 异步（generation 计数防过期响应），进制四框联动，纯逻辑全在 `encodeHelper.js`
 - `GeneratorTab.vue`：生成器合集，子工具（UUID、随机密码、Lorem、二维码）由 context-bar 导航条切换，页内无横向子工具栏，纯逻辑在 `generatorHelper.js`
-- `TimeTab.vue`：时间转换、Cron、多时区三个独立子任务，所有宽度仅呈现选中任务；时间转换包含实时概览和方向切换，保留秒/毫秒、全部格式与复制。各任务保留会话输入和结果，Cron 初始展示默认表达式解释及未来五次。
+- `TimeTab.vue`：时间转换、时间加减、时间差、Cron、多时区五个独立子任务。TimeOverview 共享实时时钟，TimeCalculator 管理加减、时间差和搜索快捷推算，TimeInput 提供手填及日历选择。各任务保留会话输入和结果，Cron 初始展示默认表达式解释及未来五次。
 - `AgentWorkshopTab.vue`：Agent 研讨室标签，仅从现有前端状态派生「准备 / 运行 / 结果」三阶段；准备阶段展示配置与启动，运行/结果阶段展示进度和 Markdown 时间线；经 `window.electronAPI.agentWorkshop` 调用主进程，订阅 `agent-discussion:event` 事件流（卸载时取消订阅），用 `activeRunId` 区分本会话运行与恢复查看的旧记录，不改变 IPC、编排和持久化语义
 - `SettingsTab.vue`：以常用设置、最近文件、快捷键、关于四个分区组织工作目录、主题、字号、平台感知快捷键、electron-store 持久化、GitHub Release 更新检查与统一消息弹窗结果展示。
 

@@ -1,4 +1,7 @@
 import {
+  ArrowLeftRight, Binary, CalendarClock, ClockArrowUp, Database, FileCode2,
+  Fingerprint, Globe2, Hash, Hourglass, KeyRound, Link, ListTree, QrCode,
+  ShieldCheck, Table2, Text, WholeWord,
   Bot,
   Braces,
   Clock3,
@@ -42,7 +45,7 @@ const ORIGINAL_GROUPS = [
       {
         key: 'time',
         label: '时间工具',
-        description: '日期、Cron 与多时区',
+        description: '时间转换、加减、时间差、Cron 与多时区',
         summary: 'Cron / 时区',
         shortcut: 3,
         icon: Clock3
@@ -150,25 +153,27 @@ export const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items)
 // 子工具导航：由 context-bar 导航条承载的第二级入口，页面内不再重复渲染
 export const SUB_TOOLS = {
   json: [
-    { key: 'json', label: 'JSON' },
-    { key: 'yaml', label: 'YAML' },
-    { key: 'csv', label: 'CSV' },
-    { key: 'sql', label: 'SQL' },
-    { key: 'xml', label: 'XML' }
+    { key: 'json', label: 'JSON', icon: Braces },
+    { key: 'yaml', label: 'YAML', icon: ListTree },
+    { key: 'csv', label: 'CSV', icon: Table2 },
+    { key: 'sql', label: 'SQL', icon: Database },
+    { key: 'xml', label: 'XML', icon: FileCode2 }
   ],
   time: [
-    // 实时当前时间概览常驻「时间转换」页顶部，不再单独占用于工具入口
-    { key: 'convert', label: '时间转换' },
-    { key: 'cron', label: 'Cron' },
-    { key: 'timezone', label: '多时区' }
+    // 各子任务共用顶部时钟，不单独占用入口
+    { key: 'convert', label: '时间转换', icon: ArrowLeftRight },
+    { key: 'offset', label: '时间加减', icon: ClockArrowUp },
+    { key: 'difference', label: '时间差', icon: Hourglass },
+    { key: 'cron', label: 'Cron', icon: CalendarClock },
+    { key: 'timezone', label: '多时区', icon: Globe2 }
   ],
   encode: [
-    { key: 'base64', label: 'Base64' },
-    { key: 'url', label: 'URL' },
-    { key: 'jwt', label: 'JWT' },
-    { key: 'hash', label: 'Hash' },
-    { key: 'base', label: '进制' },
-    { key: 'unicode', label: 'Unicode' }
+    { key: 'base64', label: 'Base64', icon: Binary },
+    { key: 'url', label: 'URL', icon: Link },
+    { key: 'jwt', label: 'JWT', icon: ShieldCheck },
+    { key: 'hash', label: 'Hash', icon: Hash },
+    { key: 'base', label: '进制', icon: Binary },
+    { key: 'unicode', label: 'Unicode', icon: WholeWord }
   ],
   text: [
     { key: 'case', label: '大小写' },
@@ -176,10 +181,10 @@ export const SUB_TOOLS = {
     { key: 'dedupe', label: '去重' }
   ],
   generator: [
-    { key: 'uuid', label: 'UUID' },
-    { key: 'password', label: '随机密码' },
-    { key: 'lorem', label: 'Lorem' },
-    { key: 'qr', label: '二维码' }
+    { key: 'uuid', label: 'UUID', icon: Fingerprint },
+    { key: 'password', label: '随机密码', icon: KeyRound },
+    { key: 'lorem', label: 'Lorem', icon: Text },
+    { key: 'qr', label: '二维码', icon: QrCode }
   ]
 }
 
@@ -252,7 +257,7 @@ export function isCycleNavigationEvent(event) {
 export function getGroupEntries(groupKey) {
   return (GROUP_BY_KEY[groupKey] || []).flatMap(item =>
     item.key !== 'text' && SUB_TOOLS[item.key]
-      ? SUB_TOOLS[item.key].map(sub => ({ ...item, id: `${item.key}/${sub.key}`, label: sub.label, subKey: sub.key }))
+      ? SUB_TOOLS[item.key].map(sub => ({ ...item, icon: sub.icon || item.icon, id: `${item.key}/${sub.key}`, label: sub.label, subKey: sub.key }))
       : [{ ...item, id: item.key }]
   )
 }
@@ -262,12 +267,13 @@ const SEARCH_ALIASES = {
   csv: '表格 JSON 转换', sql: '格式化 压缩', xml: '格式化 压缩',
   base64: '编码 解码', url: '编码 解码', unicode: '转义 编码 解码',
   jwt: 'token 解码', hash: '摘要 md5 sha', base: '二进制 十六进制',
-  convert: '日期 时间戳 秒 毫秒', cron: '定时 表达式', timezone: '城市 世界时间',
+  convert: '日期 时间戳 秒 毫秒', offset: '时间计算 加法 减法 加减法 推算 倒推 天 小时 偏移 offset',
+  difference: '相差 间隔 时长 duration diff', cron: '定时 表达式', timezone: '城市 世界时间',
   case: '大小写 命名风格', sort: '排序', dedupe: '去重', qr: '二维码 PNG'
 }
 export const SEARCH_ENTRIES = NAV_ITEMS.flatMap(item =>
   (SUB_TOOLS[item.key] || [{ key: '', label: item.label }]).map(sub => ({
-    ...item, id: `${item.key}/${sub.key}`, subKey: sub.key || undefined,
+    ...item, icon: sub.icon || item.icon, id: `${item.key}/${sub.key}`, subKey: sub.key || undefined,
     label: sub.label, searchTerms: `${sub.label} ${SEARCH_ALIASES[sub.key] || ''}`, groupLabel: NAV_GROUPS.find(g => g.key === TAB_TO_GROUP_KEY[item.key]).label,
     keywords: `${item.label} ${item.description} ${sub.label} ${SEARCH_ALIASES[sub.key] || ''}`
   }))

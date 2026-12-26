@@ -5,22 +5,23 @@
     <TransferDialog :request="transferRequest" @choose="confirmTransfer" />
     <section class="workbench-shell">
       <section class="workbench-main">
-      <div v-if="activeNavTools.length > 1" class="context-bar">
-        <ContextNav
+      <div class="context-bar">
+        <ContextNav v-if="activeNavTools.length > 1"
           :tools="activeNavTools"
           :active="activeTab"
           :active-sub="activeSubTool"
           :group-label="activeGroupLabel"
           @select="handleNavSelect"
         />
-      </div>
-      <div class="tool-heading">
-        <span class="tool-heading-icon"><component :is="activeItem.icon" :size="23" /></span>
-        <div><h1>{{ activeToolLabel }}</h1><p>{{ activeItem.description }}</p></div>
+        <h1 :class="activeNavTools.length > 1 ? 'sr-only' : 'tool-heading'">
+          <component :is="activeItem.icon" :size="19" aria-hidden="true" />
+          {{ activeToolLabel }}
+        </h1>
+        <span v-if="activeNavTools.length === 1" class="description">{{ activeItem.description }}</span>
+        <button v-if="activeTab === 'settings'" class="settings-back" @click="returnFromSettings">← 返回 {{ TAB_BY_KEY[previousTool]?.label }}</button>
         <span class="heading-shortcut">{{ formatShortcut(activeItem) }}</span>
       </div>
       <div v-if="closeState === 'stopping'" class="close-progress" role="status">正在停止活动调用，请等待完成。<button @click="windowApi.commands.cancelClose()">取消关闭（不会恢复调用）</button></div>
-      <button v-if="activeTab === 'settings'" class="settings-back" @click="returnFromSettings">← 返回 {{ TAB_BY_KEY[previousTool]?.label }}</button>
       <main class="content-area">
         <EditorTab
           ref="editorTabRef"
@@ -48,7 +49,9 @@
           @select-sub-tool="activeSubToolByTab.text = $event"
         />
         <TimeTab
+          ref="timeTabRef"
           v-show="activeTab === 'time'"
+          :is-active="activeTab === 'time'"
           :font-size="editorFontSize"
           :sub-tool="activeSubToolByTab.time"
         />
@@ -84,7 +87,7 @@
         />
       </main>
 
-      <StatusBar :current-file="currentFile" :active-tab="activeTab" />
+      <StatusBar :current-file="currentFile" :active-tab="activeTab" :task="activeToolLabel" />
       </section>
     </section>
   </div>
@@ -143,6 +146,7 @@ const activeSubToolByTab = ref({ ...DEFAULT_SUB_TOOL })
 
 const activeGroup = computed(() => TAB_TO_GROUP_KEY[activeTab.value] || 'workspace')
 const searchRef = ref(null)
+const timeTabRef = ref(null)
 const activeItem = computed(() => TAB_BY_KEY[activeTab.value])
 const activeToolLabel = computed(() => {
   const sub = SUB_TOOLS[activeTab.value]?.find(s => s.key === activeSubToolByTab.value[activeTab.value])
@@ -178,10 +182,13 @@ provide(SEND_TO_KEY, sendToApi)
 provide(PENDING_INPUT_KEY, pendingInput)
 
 // context-bar 导航条选择负载：{ key, subKey? }；子工具选择同时激活对应一级工具
-function handleNavSelect({ key, subKey }) {
+function handleNavSelect({ key, subKey, command }) {
   setActiveTab(key)
   if (subKey) {
     activeSubToolByTab.value = { ...activeSubToolByTab.value, [key]: subKey }
+  }
+  if (key === 'time' && subKey === 'offset' && command) {
+    nextTick(() => timeTabRef.value?.applySearch(command))
   }
 }
 
@@ -322,40 +329,41 @@ onUnmounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background:
-    linear-gradient(180deg, var(--app-bg-glow), transparent 230px),
-    var(--bg-primary);
+  background: linear-gradient(180deg, var(--app-bg-glow), transparent 240px), var(--bg-primary);
 }
-
 .context-bar {
-  height: 40px;
-  flex: none;
   display: flex;
   align-items: center;
-  padding: 0 18px;
-  border-bottom: 1px solid var(--border-color);
-  background: var(--topbar-bg);
+  gap: 14px;
+  flex: 0 0 62px;
+  padding: 0 var(--page-gap);
   -webkit-app-region: drag;
 }
-
+.tool-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 650;
+}
+.tool-heading svg { color: var(--accent); }
+.description { color: var(--text-muted); font-size: 12px; }
+.heading-shortcut {
+  margin-left: auto;
+  color: var(--text-muted);
+  font: 11px var(--font-mono);
+}
 .content-area {
   flex: 1;
-  overflow: hidden;
   min-height: 0;
+  margin: 0 var(--page-gap) 14px;
+  overflow: hidden;
 }
-
-@media (max-width: 820px) {
-  .context-bar {
-    padding: 0 12px;
-  }
+@media (max-width: 900px), (max-height: 680px) {
+  .context-bar { flex-basis: 50px; }
+  .content-area { margin-bottom: 10px; }
 }
-.tool-heading {display:flex;align-items:center;gap:10px;padding:10px 18px;flex:none;}
-.tool-heading-icon {display:grid;place-items:center;width:28px;height:28px;border-radius:10px;background:var(--accent-soft);color:var(--accent);}
-.tool-heading h1 {font-size:18px;line-height:1.3;font-weight:650;}
-.tool-heading p {display:none;font-size:12px;color:var(--text-muted);margin-top:4px;}
-.heading-shortcut {margin-left:auto;font-size:11px;color:var(--text-muted);}
-.content-area {margin:0 16px 12px;}
-.workbench-main {background:var(--bg-primary);}
-@media(max-width:900px){.tool-heading{padding:14px 16px}.content-area{margin:0 16px 14px}.tool-heading h1{font-size:20px}.tool-heading-icon{width:35px;height:35px}}
-.settings-back{align-self:flex-start;margin:0 16px 8px}.close-progress{padding:8px 16px;background:var(--accent-soft)}
+.settings-back { margin-left: auto; -webkit-app-region: no-drag; }
+.settings-back + .heading-shortcut { margin-left: 0; }
+.close-progress { padding: 8px 16px; background: var(--accent-soft); }
 </style>

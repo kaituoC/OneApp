@@ -1,7 +1,7 @@
 # file-tree-explorer Specification
 
 ## Purpose
-TBD - created by archiving change add-file-tree-explorer. Update Purpose after archive.
+定义统一编辑器目录树的根目录选择、按需加载、文件类型过滤、隐藏项切换和打开文件行为，确保深层目录和长文件名可浏览。
 
 ## Requirements
 

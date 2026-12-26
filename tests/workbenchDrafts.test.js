@@ -13,6 +13,17 @@ async function fill(el,value){el.value=value;el.dispatchEvent(new Event('input',
 async function click(host,label){[...host.querySelectorAll('button')].find(b=>b.textContent.trim()===label).click();await nextTick()}
 afterEach(()=>{apps.splice(0).forEach(a=>a.unmount());document.body.innerHTML=''})
 describe('工作台子工具状态',()=>{
+ it.each(['json', 'yaml', 'csv', 'sql', 'xml'])('%s 示例只在空白状态可用，执行后可继续编辑', async sub => {
+   const { host } = mount(JsonTab, sub)
+   await click(host, '运行示例')
+   const [input, output] = host.querySelectorAll('textarea')
+   expect(input.value).toBeTruthy()
+   expect(output.value).toBeTruthy()
+   expect(host.querySelector('[role=alert]')).toBeNull()
+   await fill(input, '自己的输入')
+   expect(host.textContent).not.toContain('运行示例')
+   expect(host.textContent).toContain('待更新')
+ })
  it('JSON 与 YAML 独立保留输入结果，旧结果不可复制',async()=>{
   const {host,sub}=mount(JsonTab,'json')
   await fill(host.querySelector('textarea'),' {"a":1} ')

@@ -17,6 +17,14 @@ import {
 } from '../src/renderer/utils/navigation.js'
 
 describe('navigation metadata', () => {
+  it('时间计算可以从任务栏和操作关键词直达', () => {
+    const tasks = getGroupEntries('time')
+    expect(tasks.map(x => x.subKey)).toEqual(['convert', 'offset', 'difference', 'cron', 'timezone'])
+    expect(tasks.every(x => x.icon && x.key === 'time')).toBe(true)
+    expect(searchTools('时间加减')[0].subKey).toBe('offset')
+    expect(searchTools('时间差')[0].subKey).toBe('difference')
+    expect(searchTools('时长')[0].subKey).toBe('difference')
+  })
   it('每个导航项都有适合侧栏展示的短说明', () => {
     for (const item of NAV_ITEMS) {
       expect(item.summary).toBeTruthy()

@@ -6,14 +6,14 @@
         :key="action.key"
         :class="{ primary: action.primary }"
         @click="runAction(action.key)"
-      >{{ action.label }}</button>
+      ><component :is="actionIcon(action.key)" :size="15" aria-hidden="true" />{{ action.label }}</button>
       <button
         v-if="mode === 'json'"
         :aria-expanded="jsonPathOpen"
         aria-controls="jsonpath-bar"
         @click="jsonPathOpen = !jsonPathOpen"
       >JSONPath 查询</button>
-      <button class="wrap-toggle" :aria-pressed="wrapLines" @click="wrapLines = !wrapLines" title="仅改变显示，不修改原文">自动换行</button>
+      <button class="wrap-toggle" :aria-pressed="wrapLines" @click="wrapLines = !wrapLines" title="仅改变显示，不修改原文"><WrapText :size="15" aria-hidden="true" />自动换行</button>
     </div>
     <div v-if="mode === 'json' && jsonPathOpen" id="jsonpath-bar" class="jsonpath-bar">
       <label for="jsonpath-expression">JSONPath</label>
@@ -31,8 +31,11 @@
     <div class="content tool-workspace tool-grid-split">
       <div class="panel tool-panel">
         <div class="panel-header tool-panel-header">
-          <span class="tool-panel-title">{{ inputTitle }}</span>
-          <span class="tool-panel-meta">{{ input.length.toLocaleString() }} 字符</span>
+          <span class="tool-panel-title"><FileInput :size="15" aria-hidden="true" />{{ inputTitle }}</span>
+          <span class="tool-panel-actions">
+            <span class="tool-panel-meta">{{ input.length.toLocaleString() }} 字符</span>
+            <button v-if="canUndo" @click="undo">撤销输入操作</button>
+          </span>
         </div>
         <EditorWithLineNumbers
           v-model="input"
@@ -44,19 +47,23 @@
       </div>
       <div class="panel tool-panel">
         <div class="panel-header tool-panel-header">
-          <span class="tool-panel-title">{{ outputTitle }}</span>
+          <span class="tool-panel-title"><FileOutput :size="15" aria-hidden="true" />{{ outputTitle }}</span>
           <span class="tool-panel-actions">
-            <span :class="['tool-status-chip', hasError ? 'error' : hasResult ? 'success' : '']" role="status" aria-live="polite">
+            <span v-if="input || hasResult" :class="['tool-status-chip', hasError ? 'error' : hasResult ? 'success' : '']" role="status" aria-live="polite">
               {{ resultStatus }}
             </span>
             <button @click="copyResult" :disabled="!output || hasError || resultStale">复制</button>
             <OverflowMenu v-if="output && !hasError && !resultStale" label="发送到" :items="sendTargets" @select="handleSendTo" />
-            <button v-if="canUndo" @click="undo">撤销输入操作</button>
             <button @click="clearAll" :disabled="!input && !hasResult">清空</button>
           </span>
         </div>
         <div v-if="hasError" class="tool-error-message" role="alert">{{ statusMessage }}</div>
-        <div v-if="tablePreview" class="csv-preview-wrap">
+        <div v-if="!input && !hasResult" class="example">
+          <component :is="modeIcon" :size="34" :stroke-width="1.5" aria-hidden="true" />
+          <strong>{{ modeActions[0].label }}后的内容会显示在这里</strong>
+          <button @click="runExample"><Play :size="13" aria-hidden="true" />运行示例</button>
+        </div>
+        <div v-else-if="tablePreview" class="csv-preview-wrap">
           <table class="csv-preview-table">
             <thead>
               <tr>
@@ -92,6 +99,7 @@
         </div>
         <EditorWithLineNumbers
           v-else
+          :label="outputTitle"
           v-model="output"
           :font-size="fontSize"
           :wrap="wrapLines"
@@ -107,6 +115,8 @@
 
 <script setup>
 import { computed, ref, watch, nextTick } from 'vue'
+import { ArrowRightLeft, CheckCheck, FileInput, FileOutput, ListTree, Minimize2, Play, Table2, WrapText, Unlink } from 'lucide-vue-next'
+import { SUB_TOOLS } from '../utils/navigation.js'
 import {
   formatJSON,
   minifyJSON,
@@ -204,6 +214,28 @@ const ACTIONS = {
     { key: 'format-xml', label: '格式化', primary: true },
     { key: 'minify-xml', label: '压缩' }
   ]
+}
+
+const examples = {
+  json: '{"project":"OneApp","items":[{"name":"Editor","id":1},{"name":"Time","id":2}]}',
+  yaml: 'project: OneApp\ntools:\n  - Editor\n  - Time',
+  csv: 'id,name\n1,Editor\n2,Time',
+  sql: 'select name,count(*) as total from tools group by name order by total desc',
+  xml: '<tools><tool id="1">Editor</tool><tool id="2">Time</tool></tools>'
+}
+const modeIcon = computed(() => SUB_TOOLS.json.find(item => item.key === mode.value)?.icon)
+function actionIcon(key) {
+  if (key.startsWith('format')) return ListTree
+  if (key.startsWith('minify')) return Minimize2
+  if (key.startsWith('validate')) return CheckCheck
+  if (key === 'unescape') return Unlink
+  if (key === 'preview-csv') return Table2
+  return ArrowRightLeft
+}
+function runExample() {
+  if (input.value || hasResult.value) return
+  inputUndo.replace([input], () => { input.value = examples[mode.value] })
+  runAction(modeActions.value[0].key)
 }
 
 const inputTitle = computed(() => `${mode.value.toUpperCase()} 输入`)
@@ -393,7 +425,9 @@ function clearAll() {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   background: var(--bg-secondary);
 }
 .jsonpath-bar label {
@@ -421,8 +455,26 @@ function clearAll() {
 .content {
   flex: 1;
   overflow: hidden;
-  gap: 12px;
-  padding: 12px;
+  gap: 14px;
+}
+.wrap-toggle { margin-left: auto; }
+.example {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-muted);
+  background: var(--surface);
+  font-size: 13px;
+}
+.example > svg { color: var(--accent); }
+.example strong { font-weight: 500; }
+.example button { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
+@media (max-width: 950px) {
+  .toolbar button { padding-inline: 8px; }
+  .toolbar button svg { display: none; }
 }
 .panel {
   flex: 1;
@@ -507,7 +559,7 @@ function clearAll() {
   color: var(--text-primary);
   background: var(--bg-tertiary);
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .content {
     overflow: auto;
   }

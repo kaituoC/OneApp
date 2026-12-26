@@ -1,15 +1,10 @@
 <template>
   <div class="generator-tab tool-page">
     <section class="work-area tool-workspace" :style="{ fontSize: fontSize + 'px' }">
-      <div class="toolbar tool-command-bar">
-        <button class="primary" @click="runGenerate">生成</button>
-        <span class="toolbar-note">按当前配置生成 {{ activeTool.label }} 结果</span>
-      </div>
-
       <div class="content tool-grid-config-result">
         <div class="panel tool-panel config-panel">
           <div class="panel-header tool-panel-header">
-            <span class="tool-panel-title">{{ activeTool.label }} 设置</span>
+            <span class="tool-panel-title"><component :is="activeTool.icon" :size="16" aria-hidden="true" />{{ activeTool.label }} 设置</span>
             <span class="tool-panel-meta">{{ activeTool.summary }}</span>
           </div>
 
@@ -75,6 +70,7 @@
             </label>
             <p class="field-hint">尺寸范围 128-1024，纠错级别越高越耐遮挡但图案更密。</p>
           </div>
+          <button class="primary generate" @click="runGenerate"><WandSparkles :size="16" aria-hidden="true" />生成</button>
         </div>
 
         <div :class="['panel', 'tool-panel', 'output-panel', { 'has-result': output || qrImage || hasError }]">
@@ -104,7 +100,8 @@
             :class="{ 'error-output': hasError }"
           />
           <div v-else-if="!hasError" class="tool-empty-state generator-empty">
-            <strong>尚未生成</strong>
+            <component :is="activeTool.icon" :size="36" :stroke-width="1.5" aria-hidden="true" />
+            <strong>{{ activeTool.label }} 预览</strong>
             <span>完成配置后点击“生成”，结果会显示在这里。</span>
           </div>
         </div>
@@ -117,7 +114,7 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { FileText, KeyRound, QrCode, Shuffle } from 'lucide-vue-next'
+import { FileText, KeyRound, QrCode, Shuffle, WandSparkles } from 'lucide-vue-next'
 import EditorWithLineNumbers from './EditorWithLineNumbers.vue'
 import { useCopyToast } from '../composables/useCopyToast.js'
 import { useToolResult } from '../composables/useToolResult.js'
@@ -271,7 +268,6 @@ function clearOutput() {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-primary);
 }
 
 .work-area {
@@ -282,19 +278,15 @@ function clearOutput() {
   overflow: hidden;
 }
 
-.toolbar-note {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
+.generate { margin: 4px 18px 18px; min-height: 38px; flex: none; }
+.generator-empty svg, .tool-panel-title svg { color: var(--accent); }
 .content {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(300px, 32%) minmax(0, 1fr);
+  gap: 16px;
   min-height: 0;
   overflow: hidden;
-  padding: 10px;
 }
 
 .panel {
@@ -312,7 +304,8 @@ function clearOutput() {
 .output-panel {
   display: flex;
   flex-direction: column;
-  min-height: 220px;
+  min-height: min(320px, 100%);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 85%), var(--surface);
   align-self: start;
 }
 
@@ -324,7 +317,7 @@ function clearOutput() {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
   align-items: center;
   justify-content: center;
   padding: 28px;
@@ -345,7 +338,7 @@ function clearOutput() {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 14px;
+  padding: 18px;
 }
 
 .field-row {

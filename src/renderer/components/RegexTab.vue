@@ -370,7 +370,8 @@ useRegisterInput('regex', () => text.value)
   gap: 8px;
   padding: 10px 12px;
   background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   flex-wrap: wrap;
 }
 .label {
@@ -410,7 +411,7 @@ useRegisterInput('regex', () => text.value)
   padding: 0;
 }
 .flag.on {
-  background: var(--accent);
+  background: var(--action);
   color: #fff;
   border-color: var(--accent);
 }
@@ -432,7 +433,7 @@ useRegisterInput('regex', () => text.value)
   display: flex;
   overflow: hidden;
   gap: 12px;
-  padding: 12px;
+  padding: 12px 0 2px;
   min-height: 0;
 }
 .editor-pane, .preview-pane {
@@ -513,19 +514,20 @@ useRegisterInput('regex', () => text.value)
 }
 .result-list {
   height: var(--regex-result-height);
+  max-height: 60%;
   flex: none;
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--border-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
   background: var(--bg-secondary);
 }
 .result-splitter {
   position: relative;
   flex: 0 0 8px;
   cursor: row-resize;
-  background: var(--bg-secondary);
-  border-top: 1px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
+  background: transparent;
 }
 .result-splitter span {
   position: absolute;
@@ -579,7 +581,7 @@ useRegisterInput('regex', () => text.value)
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 760px) {
   .regex-tab {
     overflow-y: auto;
   }

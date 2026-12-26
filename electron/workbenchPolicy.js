@@ -16,6 +16,7 @@ export function httpsURL(value) {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password ? url.href : null } catch { return null }
 }
 const validators = {
+  startOnPortal: v => typeof v === 'boolean',
   workDir: v => v === '' || validPath(v),
   theme: v => ['dark','light','system'].includes(v),
   fontSize: v => Number.isInteger(v) && v >= 10 && v <= 24,
@@ -25,7 +26,7 @@ const validators = {
 }
 export function validateSettingsPatch(data) { return object(data) && Object.entries(data).every(([key, value]) => validators[key]?.(value)) }
 export function normalizeSettings(data = {}) {
-  const defaults = { workDir:'', theme:'dark', fontSize:14, recentFiles:[], updateCheckOnLaunch:false, recentTabByGroup:{} }
+  const defaults = { workDir:'', theme:'dark', fontSize:14, recentFiles:[], updateCheckOnLaunch:false, startOnPortal:false, recentTabByGroup:{} }
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, validators[key](data[key]) ? data[key] : fallback]))
 }
 export function validDialogOptions(options = {}, message = false) {

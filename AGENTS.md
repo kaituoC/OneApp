@@ -6,6 +6,7 @@
 
 OneApp 是一个基于 Electron + Vue 3 的桌面开发工具应用，集成：
 
+- 网址导航支持站点、二级菜单、分类、常用排序与 JSON 备份，可选作启动页
 - 统一编辑器：按文件后缀自动切换 Markdown / HTML / 纯文本模式，支持文件树、预览、保存和导出
 - 数据工具：JSON 格式化、压缩、校验、反转义、JSONPath 查询，JSON ⇄ YAML 转换与 YAML 单文档校验，CSV ⇄ JSON 转换与 CSV 表格预览，SQL / XML 格式化与压缩
 - 文本对比：并排 / 统一 diff，滚动同步与差异统计
@@ -239,10 +240,11 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 
 - `ToolSearch.vue`：工具与操作关键词搜索，支持方向键、Enter、Esc 与焦点恢复。
 - `useSendTo.js` / `TransferDialog.vue`：跨工具发送保留原目标集合；目标已有输入时确认替换、追加或取消，长度上限继续生效。
-- `App.vue`：根组件，管理编辑器、数据、文本、编码、时间、生成、研讨室七类入口与独立设置；context-bar 直接显示具体任务，不重复父工具；维护最近工具、会话级子工具选择、主题、字号、最近文件和快捷键。macOS 使用 `Cmd+1-9/0`，Windows/Linux 使用 `Ctrl+1-9/0`；全平台 `Ctrl+Tab` / `Ctrl+Shift+Tab` 循环，`Cmd/Ctrl+K` 搜索；不拦截 macOS `Cmd+Tab`。
-- `Header.vue` / `ContextNav.vue`：顶部七类导航，设置、搜索和主题独立。多任务分类的选中入口兼作可见标题，单任务分类保留图标和说明。窄窗口可横向查看，保留 tooltip、accessible name 与键盘操作。
+- `App.vue`：根组件，管理导航、编辑器、数据、文本、编码、时间、生成、研讨室八类入口与独立设置；context-bar 直接显示具体任务，不重复父工具；维护最近工具、会话级子工具选择、主题、字号、最近文件和快捷键。macOS 使用 `Cmd+1-9/0`，Windows/Linux 使用 `Ctrl+1-9/0`；全平台 `Ctrl+Tab` / `Ctrl+Shift+Tab` 循环，`Cmd/Ctrl+K` 搜索；不拦截 macOS `Cmd+Tab`。
+- `Header.vue` / `ContextNav.vue`：顶部八类导航，设置、搜索和主题独立。多任务分类的选中入口兼作可见标题，单任务分类保留图标和说明。窄窗口可横向查看，保留 tooltip、accessible name 与键盘操作。
 - `StatusBar.vue`：底部状态栏，必须覆盖全部一级工具名称。
-- `EditorTab.vue`：默认首个工具；Markdown/HTML 默认目录、编辑、预览左右三栏，各栏独立开关，目录支持上下和左右滚动。按后缀切换 Markdown/HTML/纯文本；保留打开、保存、新建、导出、语法帮助和预览联动。`useEditorFile` 保留已命名文件的未保存草稿，防止迟到的读取覆盖新选择。
+- `PortalTab.vue` 和 `PortalDialog.vue` 管理网址导航。`Cmd/Ctrl+Shift+L` 直达，`Cmd/Ctrl+K` 可搜索网站和二级菜单。`src/shared/portal.js` 校验目录，`electron/portal.js` 仅按已保存 ID 打开 HTTP(S) 链接，保持其他工具原有外链限制。个人导入文件与含私有网址的截图不得进入发行包或公开示例。
+- `EditorTab.vue`：默认启动工具；Markdown/HTML 默认目录、编辑、预览左右三栏，各栏独立开关，目录支持上下和左右滚动。按后缀切换 Markdown/HTML/纯文本；保留打开、保存、新建、导出、语法帮助和预览联动。`useEditorFile` 保留已命名文件的未保存草稿，防止迟到的读取覆盖新选择。
 - `EditorWithLineNumbers.vue`：默认视觉软换行的复用 textarea，长串可折行且保留原文；只编号逻辑行，文本与测量镜像共用排版规则，尺寸/字号变化后合并重测，并补偿横向滚动条以同步行号。
 - `FileTree.vue` / `TreeNode.vue`：可复用的懒加载目录树，被 EditorTab 使用，支持 `editableExtensions` prop 过滤文件类型；当前统一编辑器传入空数组，不按编辑模式过滤。
 - `MarkdownPreview.vue` / `HtmlPreview.vue`：Markdown 与 HTML 预览。

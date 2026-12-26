@@ -7,6 +7,11 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  portal: {
+    read: () => ipcRenderer.invoke('portal:read'),
+    save: directory => ipcRenderer.invoke('portal:save', directory),
+    open: id => ipcRenderer.invoke('portal:open', id)
+  },
   clipboard: {
     writeText: text => ipcRenderer.invoke('clipboard-write-text', text),
     writePng: dataUrl => ipcRenderer.invoke('clipboard-write-png', dataUrl)

@@ -1,11 +1,11 @@
 <template>
   <div class="app-container">
     <Header :active-group="activeGroup" :theme="effectiveTheme" @group-change="handleGroupChange" @search="executeCommand('search')" @toggle-theme="currentTheme = effectiveTheme === 'dark' ? 'light' : 'dark'" />
-    <ToolSearch ref="searchRef" @select="handleNavSelect" />
+    <ToolSearch ref="searchRef" :directory="directory" @select="handleNavSelect" @visit="visit" />
     <TransferDialog :request="transferRequest" @choose="confirmTransfer" />
     <section class="workbench-shell">
       <section class="workbench-main">
-      <div class="context-bar">
+      <div v-if="activeTab !== 'portal'" class="context-bar">
         <ContextNav v-if="activeNavTools.length > 1"
           :tools="activeNavTools"
           :active="activeTab"
@@ -23,6 +23,9 @@
       </div>
       <div v-if="closeState === 'stopping'" class="close-progress" role="status">正在停止活动调用，请等待完成。<button @click="windowApi.commands.cancelClose()">取消关闭（不会恢复调用）</button></div>
       <main class="content-area">
+        <PortalTab v-show="activeTab === 'portal'" :active="activeTab === 'portal'"
+          :directory="directory" :load-error="portalError" :start-on-portal="startOnPortal"
+          @retry="loadPortal" @saved="directory = $event" @visit="visit" @update:start-on-portal="setPortalStart" />
         <EditorTab
           ref="editorTabRef"
           v-show="activeTab === 'editor'"
@@ -80,6 +83,8 @@
           v-model:theme="currentTheme"
           v-model:font-size="editorFontSize"
           v-model:update-check-on-launch="updateCheckOnLaunch"
+          :start-on-portal="startOnPortal"
+          @update:start-on-portal="setPortalStart"
           :recent-files="recentFiles"
           @clear-recent="recentFiles = []"
           @remove-recent="recentFiles = recentFiles.filter(p => p !== $event)"
@@ -97,6 +102,8 @@
 import { computed, provide, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import TransferDialog from './components/TransferDialog.vue'
 import ToolSearch from './components/ToolSearch.vue'
+import PortalTab from './components/PortalTab.vue'
+import { publishToolStatus } from './utils/toolStatus.js'
 import Header from './components/Header.vue'
 import EditorTab from './components/EditorTab.vue'
 import JsonTab from './components/JsonTab.vue'
@@ -120,11 +127,29 @@ import {
   SUB_TOOLS,
   DEFAULT_SUB_TOOL,
   isCycleNavigationEvent,
+  isPortalNavigationEvent,
   isNumericNavigationEvent
 } from './utils/navigation.js'
 import { SEND_TO_KEY, PENDING_INPUT_KEY, provideSendTo } from './composables/useSendTo.js'
 
 const windowApi = window.electronAPI
+const directory = ref(null), portalError = ref(''), startOnPortal = ref(false)
+async function loadPortal() {
+  portalError.value = ''
+  try { directory.value = await windowApi.portal.read() }
+  catch { portalError.value = '无法读取本地网址。请重试，原有数据已保留。' }
+}
+async function visit(id) {
+  try { await windowApi.portal.open(id) }
+  catch { publishToolStatus('打开网站失败，请检查网址和默认浏览器。', 'error') }
+}
+async function setPortalStart(enabled) {
+  try {
+    await windowApi.setStore({ startOnPortal: enabled })
+    startOnPortal.value = enabled
+    publishToolStatus(enabled ? '启动时显示网址导航' : '启动时显示编辑器', 'success')
+  } catch { publishToolStatus('未能保存启动偏好', 'error') }
+}
 const editorTabRef = ref(null), previousTool = ref('editor'), closeState = ref('idle')
 const nativeDark = ref(false)
 const effectiveTheme = computed(() => currentTheme.value === 'system' ? (nativeDark.value ? 'dark' : 'light') : currentTheme.value)
@@ -163,7 +188,7 @@ function setActiveTab(tabKey) {
   if (tabKey === 'settings' && activeTab.value !== 'settings') { previousTool.value = activeTab.value; settingsFocus = document.activeElement }
   activeTab.value = tabKey
   const groupKey = TAB_TO_GROUP_KEY[tabKey]
-  if (groupKey) {
+  if (groupKey && groupKey !== 'portal') {
     recentTabByGroup.value = {
       ...recentTabByGroup.value,
       [groupKey]: tabKey
@@ -206,6 +231,9 @@ function preferences() {
 }
 onMounted(async () => {
   const store = await windowApi.getStore()
+  startOnPortal.value = store.startOnPortal === true
+  if (startOnPortal.value) activeTab.value = 'portal'
+  loadPortal()
   workDir.value = store.workDir || ''
   currentTheme.value = ['dark','light','system'].includes(store.theme) ? store.theme : 'dark'
   editorFontSize.value = Number.isInteger(store.fontSize) && store.fontSize >= 10 && store.fontSize <= 24 ? store.fontSize : 14
@@ -275,6 +303,11 @@ function onKeydown(e) {
     return
   }
   const num = Number(e.key)
+  if (isPortalNavigationEvent(e)) {
+    e.preventDefault()
+    setActiveTab('portal')
+    return
+  }
   if (isNumericNavigationEvent(e, IS_MAC)) {
     const index = e.key === '0' ? 9 : num - 1
     if (!TAB_KEYS[index]) return

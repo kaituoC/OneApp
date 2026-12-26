@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, ref } from 'vue'
+import PortalTab from '../src/renderer/components/PortalTab.vue'
+import { createPortal } from '../electron/portal.js'
+
+let app, directory, visit, api
+const select = selector => document.querySelector(selector)
+const label = name => select('[aria-label="' + name + '"]')
+const button = name => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === name)
+const flush = async () => { await nextTick(); await Promise.resolve(); await nextTick(); await nextTick() }
+const click = async el => { el.click(); await flush() }
+async function fill(input, text) {
+  input.value = text
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await flush()
+}
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open','') }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+    queueMicrotask(() => this.dispatchEvent(new Event('close')))
+  }
+})
+beforeEach(async () => {
+  const service = createPortal(new Map(), vi.fn())
+  api = window.electronAPI = {
+    portal: { save: vi.fn(async data => service.save(data)) },
+    showOpenDialog: vi.fn(async () => ({ filePaths: ['/chosen.json'] })), readFile: vi.fn(),
+    showSaveDialog: vi.fn(async () => ({ filePath: '/chosen.json' })), writeFile: vi.fn(async () => ({ success: true }))
+  }
+  directory = ref(service.read())
+  visit = vi.fn()
+  const host = document.createElement('div')
+  document.body.append(host)
+  app = createApp({ render: () => h(PortalTab, { active: true, directory: directory.value, onVisit: visit, onSaved: data => { directory.value = data } }) })
+  app.mount(host)
+  await flush()
+})
+afterEach(() => {
+  app.unmount()
+  document.body.innerHTML = ''
+  delete window.electronAPI
+})
+
+it('主页和子项独立直达，编辑、常用排序、删除与取消不会打开网页', async () => {
+  const github = () => directory.value.sites.find(site => site.id === 'github')
+  await click(label('GitHub 的二级菜单').closest('article').querySelector('.launch'))
+  await click(label('GitHub · 趋势'))
+  expect(visit.mock.calls).toEqual([['github'],['github-0']])
+  await click(label('GitHub 的二级菜单'))
+  await click(label('加入常用 趋势'))
+  await click(label('下移 趋势'))
+  expect(github().children[1].name).toBe('趋势')
+  await click(label('编辑 趋势'))
+  await fill(select('#portal-form input'), '热门仓库')
+  await click(button('保存'))
+  expect(github().children[1].name).toBe('热门仓库')
+  await click(label('删除 热门仓库'))
+  await click(button('取消'))
+  expect(github().children).toHaveLength(3)
+  await click(label('删除 热门仓库'))
+  await click(button('确认删除'))
+  expect(directory.value.favorites).not.toContain('github-0')
+  expect(github().children).toHaveLength(2)
+  await click(button('完成'))
+  await click(button('整理'))
+  await click(label('下移 百度'))
+  expect(directory.value.favorites[1]).toBe('baidu')
+  expect(visit).toHaveBeenCalledTimes(2)
+})
+
+it('新增自定义分类，校验失败或落盘失败保留草稿和原数据', async () => {
+  const initialCount = directory.value.sites.length
+  await click(button('添加网站'))
+  const [name, url, group] = document.querySelectorAll('#portal-form input')
+  await fill(name, '工作入口')
+  await fill(url, 'javascript:alert(1)')
+  await fill(group, '工作')
+  await click(button('保存'))
+  expect(api.portal.save).not.toHaveBeenCalled()
+  expect(select('[role=alert]').textContent).toContain('有效')
+  await fill(url, 'work.example.org')
+  api.portal.save.mockRejectedValueOnce(Error('磁盘已满'))
+  await click(button('保存'))
+  expect(directory.value.sites).toHaveLength(initialCount)
+  expect(select('#portal-form input').value).toBe('工作入口')
+  await click(button('保存'))
+  expect(directory.value.sites[0]).toMatchObject({ name: '工作入口', group: '工作', url: 'https://work.example.org/' })
+  await click(label('工作入口 的二级菜单'))
+  const fields = document.querySelectorAll('#portal-form input')
+  await fill(fields[0], '工作台')
+  await fill(fields[1], 'work.example.org/app')
+  await click(button('保存'))
+  expect(directory.value.sites[0].children).toHaveLength(1)
+  await click(button('完成'))
+  await fill(label('搜索网站和二级菜单'), '工作入口 工作台')
+  expect(document.querySelectorAll('.site')).toHaveLength(1)
+  await click(select('.launch'))
+  expect(visit).toHaveBeenCalledWith(directory.value.sites[0].children[0].id)
+  await click(label('清空搜索'))
+  await click(label('编辑 工作入口'))
+  await click(button('删除'))
+  expect(select('dialog[open]').textContent).toContain('1 个二级菜单')
+  await click(button('确认删除'))
+  expect(directory.value.sites).toHaveLength(initialCount)
+})
+
+it('导入必须先预览，非法文件、取消均不写入，导出可以恢复', async () => {
+  await click(label('导出网址'))
+  const saved = api.writeFile.mock.calls[0][1]
+  expect(JSON.parse(saved)).toEqual(directory.value)
+  api.readFile.mockResolvedValueOnce({ success: true, content: '{' })
+  await click(label('导入网址'))
+  expect(select('[role=alert]').textContent).toContain('JSON')
+  api.readFile.mockResolvedValue({ success: true, content: saved })
+  await click(label('导入网址'))
+  await click(button('取消'))
+  expect(api.portal.save).not.toHaveBeenCalled()
+  await click(label('导入网址'))
+  await click(button('确认替换并导入'))
+  expect(api.portal.save).toHaveBeenCalledOnce()
+  expect(directory.value).toEqual(JSON.parse(saved))
+})

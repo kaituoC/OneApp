@@ -22,6 +22,13 @@
     <section v-show="activeSection === 'general'" class="setting-section">
       <h3 class="section-title"><Palette :size="16" aria-hidden="true" />界面设置</h3>
       <div class="setting-row">
+        <label for="startup-page">启动页</label>
+        <select id="startup-page" :value="startOnPortal ? 'portal' : 'editor'" @change="startOnPortal = $event.target.value === 'portal'">
+          <option value="editor">编辑器</option>
+          <option value="portal">网址导航</option>
+        </select>
+      </div>
+      <div class="setting-row">
         <label>主题：</label>
         <div class="btn-group" role="radiogroup" aria-label="主题" @keydown="handleSegmentedKeydown">
           <button role="radio" :aria-checked="theme === 'dark'" :class="{ active: theme === 'dark' }" @click="theme = 'dark'"><Moon :size="15" aria-hidden="true" />深色</button>
@@ -73,6 +80,7 @@
           <tr><td>{{ CYCLE_SHORTCUTS.next }}</td><td>切换下一个工具</td></tr>
           <tr><td>{{ CYCLE_SHORTCUTS.previous }}</td><td>切换上一个工具</td></tr>
           <tr><td>{{ SHORTCUT_MODIFIER }}+1~9 / 0</td><td>切换到指定工具</td></tr>
+          <tr><td>{{ formatShortcut(TAB_BY_KEY.portal) }}</td><td>网址导航</td></tr>
 
         </tbody>
       </table>
@@ -105,13 +113,14 @@ import { computed, onUnmounted, ref } from 'vue'
 import { FolderOpen, Monitor, Moon, Palette, Sun } from 'lucide-vue-next'
 import UpdateDialog from './UpdateDialog.vue'
 import { chooseDirectory } from '../utils/fileHelper.js'
-import { CYCLE_SHORTCUTS, IS_MAC, SHORTCUT_MODIFIER } from '../utils/navigation.js'
+import { CYCLE_SHORTCUTS, IS_MAC, SHORTCUT_MODIFIER, formatShortcut, TAB_BY_KEY } from '../utils/navigation.js'
 import { handleSegmentedKeydown } from '../utils/segmentedControl.js'
 
 const version = __APP_VERSION__
 const buildDate = __BUILD_DATE__
 
 const workDir = defineModel('workDir', { type: String, default: '' })
+const startOnPortal = defineModel('startOnPortal', { type: Boolean, default: false })
 const theme = defineModel('theme', { type: String, default: 'dark' })
 const fontSize = defineModel('fontSize', { type: Number, default: 14 })
 const updateCheckOnLaunch = defineModel('updateCheckOnLaunch', { type: Boolean, default: false })

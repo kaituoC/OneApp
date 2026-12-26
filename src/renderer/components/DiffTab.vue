@@ -6,11 +6,11 @@
         class="primary"
         @click="compare"
         :disabled="!textA && !textB"
-      >对比</button>
+      ><GitCompareArrows :size="15" aria-hidden="true" />对比</button>
       <button v-else class="primary" @click="editTexts">编辑内容</button>
       <button @click="loadFileA">加载文件A</button>
       <button @click="loadFileB">加载文件B</button>
-      <button @click="swapTexts">交换</button>
+      <button @click="swapTexts"><ArrowLeftRight :size="15" aria-hidden="true" />交换</button>
       <button v-if="canUndo" @click="undo">撤销输入操作</button>
       <button @click="clearAll">清空全部</button>
       <div class="toolbar-separator"></div>
@@ -47,7 +47,7 @@
       <div v-if="!showDiff" class="input-area">
         <div class="panel tool-panel">
           <div class="panel-header tool-panel-header">
-            <span>文本 A (原文)</span>
+            <span class="tool-panel-title"><FileMinus2 :size="16" aria-hidden="true" />文本 A (原文)</span>
             <button
               class="panel-clear-button"
               title="只清空文本 A"
@@ -64,7 +64,7 @@
         </div>
         <div class="panel tool-panel">
           <div class="panel-header tool-panel-header">
-            <span>文本 B (新文)</span>
+            <span class="tool-panel-title"><FilePlus2 :size="16" aria-hidden="true" />文本 B (新文)</span>
             <button
               class="panel-clear-button"
               title="只清空文本 B"
@@ -144,6 +144,7 @@
 </template>
 
 <script setup>
+import { ArrowLeftRight, GitCompareArrows, FileMinus2, FilePlus2 } from 'lucide-vue-next'
 import { useInputUndo } from '../composables/useInputUndo.js'
 import { nextTick, ref, watch } from 'vue'
 import { diffTextUnified, diffTextSplit, diffStats } from '../utils/diffHelper.js'
@@ -279,10 +280,8 @@ useRegisterInput('diff', () => textA.value)
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 12px;
+  padding: 0 0 10px;
   color: var(--text-muted);
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
 }
 
 .summary-mode {
@@ -301,7 +300,6 @@ useRegisterInput('diff', () => textA.value)
   flex: 1;
   display: flex;
   overflow: hidden;
-  padding: 12px;
   min-height: 0;
 }
 
@@ -344,11 +342,10 @@ useRegisterInput('diff', () => textA.value)
 }
 
 .diff-panel {
-  width: 50%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  flex-grow: 0;
+  flex: 1;
 }
 
 .diff-panel + .diff-panel {
@@ -444,7 +441,11 @@ useRegisterInput('diff', () => textA.value)
   color: var(--warning);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
+  .toolbar-separator, .toolbar-guidance { display: none; }
+  .toolbar button { padding-inline: 8px; }
+}
+@media (max-width: 760px) {
   .main-area {
     overflow: auto;
   }
@@ -465,12 +466,5 @@ useRegisterInput('diff', () => textA.value)
     flex: 0 0 300px;
   }
 
-  .toolbar-separator {
-    display: none;
-  }
-
-  .toolbar-guidance {
-    display: none;
-  }
 }
 </style>

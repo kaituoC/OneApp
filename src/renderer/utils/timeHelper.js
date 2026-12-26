@@ -10,7 +10,7 @@
  */
 export function formatDate(timestamp, format) {
   const date = new Date(timestamp)
-  const year = date.getFullYear()
+  const year = String(date.getFullYear()).padStart(4, '0')
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   const hours = String(date.getHours()).padStart(2, '0')
@@ -32,18 +32,10 @@ export function formatDate(timestamp, format) {
  * @returns {Date|null} Date 对象，解析失败返回 null
  */
 export function parseDate(dateStr) {
-  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/)
-  if (!match) return null
-
-  const [, year, month, day, hours, minutes, seconds] = match
-  return new Date(
-    parseInt(year),
-    parseInt(month) - 1,
-    parseInt(day),
-    parseInt(hours),
-    parseInt(minutes),
-    parseInt(seconds)
-  )
+  if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(dateStr)) return null
+  // 本地 ISO 输入可保留四位年份，回读检查拒绝日期进位和夏令时缺失的钟点。
+  const date = new Date(dateStr.replace(' ', 'T'))
+  return formatDate(date.getTime(), 'yyyy-MM-dd HH:mm:ss') === dateStr ? date : null
 }
 
 /**
@@ -54,8 +46,8 @@ export function parseDate(dateStr) {
  * @returns {object} { success, result/error }
  */
 export function timestampToDate(ts, unit = 'second', format = 'yyyy-MM-dd HH:mm:ss') {
-  const timestamp = parseInt(ts)
-  if (isNaN(timestamp)) {
+  const timestamp = Number(ts)
+  if (!/^-?\d+$/.test(String(ts).trim())) {
     return { success: false, error: '无效时间戳' }
   }
 
@@ -280,6 +272,15 @@ function matchesCronDate(date, fields) {
 }
 
 function describeCronFields(parts) {
+  const [minute, hour, day, month, week] = parts
+  const step = Number(minute.match(/^\*\/(\d+)$/)?.[1])
+  const range = hour.match(/^(\d+)-(\d+)$/)
+  if (range && step && 60 % step === 0 && day === '*' && month === '*' && ['*', '1-5'].includes(week)) {
+    const hours = range.slice(1).map(value => String(Number(value)).padStart(2, '0'))
+    const lastMinute = String(60 - step).padStart(2, '0')
+    const days = week === '*' ? '每天' : '每周一至周五'
+    return `${days}，${hours[0]}:00 到 ${hours[1]}:${lastMinute}，每 ${step} 分钟执行一次。`
+  }
   const descriptions = parts.map((part, index) => describeCronField(part, CRON_FIELDS[index]))
   return descriptions.join('；')
 }

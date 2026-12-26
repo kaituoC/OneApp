@@ -25,7 +25,9 @@
     <!-- 树主体 -->
     <div class="tree-body" tabindex="0" aria-label="文件目录，可上下左右滚动">
       <div v-if="!currentRoot" class="tree-hint tool-empty-state">
-        请点击打开文件夹，或在设置中选择工作目录
+        <Folders :size="32" :stroke-width="1.5" aria-hidden="true" />
+        <button @click="openFolder">打开文件夹</button>
+        <span>或在设置中选择工作目录</span>
       </div>
       <div v-else-if="loading" class="tree-hint tool-empty-state">加载中...</div>
       <div v-else-if="error" class="tree-hint tool-empty-state tree-error">目录读取失败</div>
@@ -50,7 +52,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { Eye, EyeOff, FolderOpen, RefreshCw } from 'lucide-vue-next'
+import { Eye, EyeOff, FolderOpen, Folders, RefreshCw } from 'lucide-vue-next'
 import TreeNode from './TreeNode.vue'
 import { readDir, filterTreeItems, chooseDirectory } from '../utils/fileHelper.js'
 
@@ -173,6 +175,11 @@ defineExpose({ refresh })
   text-align: center;
 }
 
+.tree-hint:has(button) { gap: 12px; margin-top: 22px; }
+.tree-hint svg { color: var(--accent); }
+.tree-hint span { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.tree-toolbar { padding-block: 6px; }
+.tree-toolbar button { border-color: transparent; background: transparent; }
 .tree-error {
   color: #e06c75;
 }

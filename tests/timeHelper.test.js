@@ -74,8 +74,11 @@ describe('timeHelper', () => {
     })
 
     it('should return null for malformed date', () => {
-      expect(parseDate('2024-13-15 10:30:45')).toBeInstanceOf(Date) // JS Date 允许无效月份
-      expect(parseDate('2024-01-32 10:30:45')).toBeInstanceOf(Date) // JS Date 允许溢出
+      expect(parseDate('2024-13-15 10:30:45')).toBeNull()
+      expect(parseDate('2024-01-32 10:30:45')).toBeNull()
+      expect(parseDate('2023-02-29 00:00:00')).toBeNull()
+      expect(parseDate('2024-02-29 24:00:00')).toBeNull()
+      expect(parseDate('0099-01-01 00:00:00').getFullYear()).toBe(99)
     })
   })
 
@@ -98,6 +101,7 @@ describe('timeHelper', () => {
       const result = timestampToDate('invalid', 'second')
       expect(result.success).toBe(false)
       expect(result.error).toBe('无效时间戳')
+      expect(timestampToDate('123abc').success).toBe(false)
     })
 
     it('should handle string timestamp', () => {
@@ -115,7 +119,7 @@ describe('timeHelper', () => {
     it('should handle zero timestamp', () => {
       const result = timestampToDate(0, 'second', 'yyyy-MM-dd HH:mm:ss')
       expect(result.success).toBe(true)
-      expect(result.result).toBe('1970-01-01 08:00:00') // UTC+8
+      expect(result.result).toBe(formatDate(0, 'yyyy-MM-dd HH:mm:ss'))
     })
   })
 
@@ -211,7 +215,8 @@ describe('timeHelper', () => {
 
       expect(preview.expression).toBe(DEFAULT_CRON_EXPRESSION)
       expect(preview.success).toBe(true)
-      expect(preview.description).toBeTruthy()
+      expect(preview.description).toBe('每周一至周五，09:00 到 18:45，每 15 分钟执行一次。')
+      expect(explainCronExpression('*/30 8-10 * * *').description).toContain('08:00 到 10:30')
       expect(preview.formattedRuns).toHaveLength(5)
     })
 

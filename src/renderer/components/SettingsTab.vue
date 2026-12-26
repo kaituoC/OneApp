@@ -12,7 +12,7 @@
     </div>
 
     <section v-show="activeSection === 'general'" class="setting-section">
-      <h3 class="section-title">工作目录</h3>
+      <h3 class="section-title"><FolderOpen :size="16" aria-hidden="true" />工作目录</h3>
       <div class="setting-row">
         <span class="current-dir">当前：{{ workDir || '未设置' }}</span>
         <button @click="chooseDir">选择目录</button>
@@ -20,13 +20,13 @@
     </section>
 
     <section v-show="activeSection === 'general'" class="setting-section">
-      <h3 class="section-title">界面设置</h3>
+      <h3 class="section-title"><Palette :size="16" aria-hidden="true" />界面设置</h3>
       <div class="setting-row">
         <label>主题：</label>
         <div class="btn-group" role="radiogroup" aria-label="主题" @keydown="handleSegmentedKeydown">
-          <button role="radio" :aria-checked="theme === 'dark'" :class="{ active: theme === 'dark' }" @click="theme = 'dark'">深色</button>
-          <button role="radio" :aria-checked="theme === 'system'" :class="{ active: theme === 'system' }" @click="theme = 'system'">跟随系统</button>
-          <button role="radio" :aria-checked="theme === 'light'" :class="{ active: theme === 'light' }" @click="theme = 'light'">浅色</button>
+          <button role="radio" :aria-checked="theme === 'dark'" :class="{ active: theme === 'dark' }" @click="theme = 'dark'"><Moon :size="15" aria-hidden="true" />深色</button>
+          <button role="radio" :aria-checked="theme === 'system'" :class="{ active: theme === 'system' }" @click="theme = 'system'"><Monitor :size="15" aria-hidden="true" />跟随系统</button>
+          <button role="radio" :aria-checked="theme === 'light'" :class="{ active: theme === 'light' }" @click="theme = 'light'"><Sun :size="15" aria-hidden="true" />浅色</button>
         </div>
       </div>
       <div class="setting-row">
@@ -102,6 +102,7 @@
 
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
+import { FolderOpen, Monitor, Moon, Palette, Sun } from 'lucide-vue-next'
 import UpdateDialog from './UpdateDialog.vue'
 import { chooseDirectory } from '../utils/fileHelper.js'
 import { CYCLE_SHORTCUTS, IS_MAC, SHORTCUT_MODIFIER } from '../utils/navigation.js'
@@ -194,13 +195,12 @@ function openGitHub() {
 
 <style scoped>
 .settings-tab {
-  padding: 20px;
+  padding: 0 2px;
   overflow-y: auto;
   max-width: 860px;
   margin: 0 auto;
   width: 100%;
   height: 100%;
-  background: var(--bg-primary);
 }
 .settings-hero {
   display: flex;
@@ -215,7 +215,7 @@ function openGitHub() {
 }
 .settings-navigation {
   position: sticky;
-  top: -20px;
+  top: 0;
   z-index: 4;
   margin-bottom: 16px;
   background: var(--bg-secondary);
@@ -245,7 +245,11 @@ function openGitHub() {
   padding: 16px;
   margin-bottom: 16px;
 }
+.section-title svg { color: var(--accent); }
 .section-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-size: 14px;
   margin-bottom: 12px;
   color: var(--text-primary);
@@ -275,7 +279,7 @@ function openGitHub() {
   gap: 6px;
 }
 .btn-group button.active {
-  background: var(--accent);
+  background: var(--action);
   border-color: var(--accent);
   color: #fff;
 }

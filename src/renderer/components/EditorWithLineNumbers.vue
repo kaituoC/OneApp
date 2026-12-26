@@ -115,13 +115,13 @@ defineExpose({ textareaRef })
   display: flex;
   flex: 1;
   overflow: hidden;
-  background: var(--bg-primary);
+  background: var(--surface);
 }
 
 .line-numbers {
   width: 48px;
   min-width: 48px;
-  background: var(--surface-raised);
+  background: var(--surface-subtle);
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: inherit;
@@ -135,13 +135,13 @@ defineExpose({ textareaRef })
 
 .line-number {
   padding-right: 12px;
-  opacity: 0.6;
+  opacity: 0.85;
 }
 
 .editor-textarea {
   flex: 1;
   min-width:0;
-  background: var(--bg-primary);
+  background: var(--surface);
   color: var(--text-primary);
   border: none;
   resize: none;
@@ -168,8 +168,7 @@ defineExpose({ textareaRef })
 }
 
 .editor-textarea::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.5;
+  color: var(--text-faint);
 }
 
 .editor-textarea[readonly] {

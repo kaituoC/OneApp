@@ -1,18 +1,6 @@
 <template>
   <div class="editor-tab tool-page">
     <div class="toolbar tool-command-bar">
-      <div class="view-controls panel-toggles" role="group" aria-label="显示面板">
-        <span class="panel-toggles-label">显示面板</span>
-        <button :class="{ active: showFileList }" :aria-pressed="showFileList" title="显示或隐藏文件列表" @click="showFileList = !showFileList">列表</button>
-        <button :class="{ active: showEditor }" :aria-pressed="showEditor" title="显示或隐藏编辑区" @click="showEditor = !showEditor">编辑</button>
-        <button
-          v-if="mode !== 'plaintext'"
-          :class="{ active: showPreview }"
-          :aria-pressed="showPreview"
-          title="显示或隐藏预览区"
-          @click="showPreview = !showPreview"
-        >预览</button>
-      </div>
       <button @click="openFileDialog">
         <FolderOpen :size="15" aria-hidden="true" />
         打开文件
@@ -35,6 +23,18 @@
         :items="MARKDOWN_ACTIONS"
         @select="handleMarkdownAction"
       />
+      <div class="view-controls panel-toggles" role="group" aria-label="显示面板">
+        <span class="panel-toggles-label">显示面板</span>
+        <button :class="{ active: showFileList }" :aria-pressed="showFileList" title="显示或隐藏文件列表" @click="showFileList = !showFileList">列表</button>
+        <button :class="{ active: showEditor }" :aria-pressed="showEditor" title="显示或隐藏编辑区" @click="showEditor = !showEditor">编辑</button>
+        <button
+          v-if="mode !== 'plaintext'"
+          :class="{ active: showPreview }"
+          :aria-pressed="showPreview"
+          title="显示或隐藏预览区"
+          @click="showPreview = !showPreview"
+        >预览</button>
+      </div>
     </div>
 
     <div ref="workspaceRef"
@@ -60,7 +60,7 @@
 
       <div v-if="showFileList && (showEditor || visiblePreview)" class="editor-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="目录宽度" :aria-valuenow="Math.round(fileWidth)" :aria-valuemin="160" :aria-valuemax="Math.round(maxFileWidth)" @pointerdown="startResize($event, 'files')" @keydown="resizeKey($event, 'files')"></div>
       <div v-if="showEditor" :class="['editor-container', { 'with-preview': visiblePreview }]" :style="visiblePreview ? {flex: `${editorRatio} 1 0`} : {}">
-        <div class="editor-pane-heading"><strong>编辑</strong><span :title="currentFilePath">{{ currentFilePath.split(/[\\/]/).pop() || '未命名文档' }}</span></div>
+        <div class="editor-pane-heading"><FilePenLine :size="15" aria-hidden="true" /><strong>编辑</strong><span :title="currentFilePath">{{ currentFilePath.split(/[\\/]/).pop() || '未命名文档' }}</span></div>
         <EditorWithLineNumbers
           ref="editorRef"
           v-model="editorContent"
@@ -74,7 +74,7 @@
 
       <div v-if="showEditor && visiblePreview" class="editor-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="编辑与预览宽度" :aria-valuenow="Math.round(editorRatio * 100)" aria-valuemin="20" aria-valuemax="80" @pointerdown="startResize($event, 'editor')" @keydown="resizeKey($event, 'editor')"></div>
       <section :style="showEditor ? {flex: `${1-editorRatio} 1 0`} : {}" v-if="showPreview && mode !== 'plaintext'" :class="['preview-container', { 'full-width': !showEditor }]">
-        <div class="editor-pane-heading"><strong>预览</strong><span>{{ mode === 'html' ? 'HTML' : 'Markdown' }} · 实时更新</span></div>
+        <div class="editor-pane-heading"><ScanEye :size="16" aria-hidden="true" /><strong>预览</strong><span>{{ mode === 'html' ? 'HTML' : 'Markdown' }} · 实时更新</span></div>
         <component :is="mode === 'html' ? HtmlPreview : MarkdownPreview" ref="previewRef" :content="editorContent" class="preview-content" />
       </section>
 
@@ -89,7 +89,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onUnmounted, onMounted } from 'vue'
-import { FolderOpen, Save } from 'lucide-vue-next'
+import { FolderOpen, Save, FilePenLine, ScanEye } from 'lucide-vue-next'
 import { useEditorFile } from '../composables/useEditorFile.js'
 import { useSendTo } from '../composables/useSendTo.js'
 import { saveFile as dialogSaveFile } from '../utils/fileHelper.js'
@@ -337,8 +337,10 @@ async function exportPDF() {
 .panel-toggles {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
+  gap: 2px;
+  flex: none;
+  margin-left: auto;
+  padding: 2px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
@@ -353,6 +355,7 @@ async function exportPDF() {
 
 .panel-toggles button {
   min-height: 26px;
+  color: var(--text-muted);
   padding: 3px 8px;
   background: transparent;
   border-color: transparent;
@@ -361,7 +364,7 @@ async function exportPDF() {
 .panel-toggles button.active {
   color: var(--accent);
   background: var(--accent-soft);
-  border-color: var(--accent-border);
+  border-color: transparent;
 }
 
 .content {
@@ -421,10 +424,17 @@ async function exportPDF() {
   font-size: 14px;
 }
 
-.editor-pane-heading{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border-color);font-size:12px;background:var(--surface);min-height:44px;flex:none}
+.editor-pane-heading svg { color: var(--accent); flex: none; }
+.preview-container .editor-pane-heading svg { color: var(--signal); }
+.editor-pane-heading{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border-color);font-size:12px;background:var(--surface);min-height:44px;flex:none}
 .editor-pane-heading span{color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .content {border:1px solid var(--border-color);border-radius:10px;overflow-x:auto;}
 @media(max-width:900px){.file-list{flex-basis:210px;min-width:160px}.panel-toggles-label{display:none}.toolbar{gap:5px}.toolbar button{padding-left:8px;padding-right:8px}}
 .preview-content{flex:1;min-height:0;min-width:0;border-left:0;background:var(--surface);overflow:auto;}
-.editor-divider{flex:0 0 6px;background:var(--border-color);cursor:col-resize;touch-action:none}.editor-divider:hover,.editor-divider:focus-visible{background:var(--accent)}
+.toolbar { white-space: nowrap; }
+@media (max-width: 1060px) {
+  .panel-toggles-label { display: none; }
+  .toolbar > button { padding-inline: 7px; }
+}
+.editor-divider{flex:0 0 5px;background:var(--bg-tertiary);cursor:col-resize;touch-action:none}.editor-divider:hover,.editor-divider:focus-visible{background:var(--accent)}
 </style>

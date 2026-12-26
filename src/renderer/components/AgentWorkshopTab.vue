@@ -630,7 +630,7 @@ onUnmounted(() => {
 .aw-stage.active { color: var(--accent); }
 .aw-stage.active .aw-stage-index {
   color: #fff;
-  background: var(--accent);
+  background: var(--action);
   border-color: var(--accent);
 }
 .aw-stage.complete { color: var(--success); }
@@ -787,7 +787,7 @@ onUnmounted(() => {
   cursor: pointer;
 }
 .aw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.aw-btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); width: 100%; }
+.aw-btn-primary { background: var(--action); color: #fff; border-color: var(--accent); width: 100%; }
 .aw-link { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px; }
 .aw-link:disabled { opacity: 0.5; cursor: not-allowed; }
 .aw-warn { color: #e0a000; font-size: 12px; margin-top: 6px; }

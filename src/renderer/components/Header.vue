@@ -3,7 +3,7 @@
     <div v-if="isMac" class="window-controls-space" aria-hidden="true"></div>
 
     <div class="brand" aria-label="OneApp">
-      <component :is="WORKBENCH_ICON" class="brand-icon" :size="18" aria-hidden="true" />
+      <component :is="WORKBENCH_ICON" class="brand-icon" :size="29" aria-hidden="true" />
       <div class="brand-copy">
         <div class="brand-name">OneApp</div>
       </div>
@@ -15,7 +15,7 @@
         :key="group.key"
         type="button"
         :class="['global-nav-item', { active: activeGroup === group.key, featured: hasFeaturedItem(group) }]"
-        :title="group.label"
+        :title="getNavigationTooltip(group.items[0])"
         :aria-label="group.label"
         :aria-current="activeGroup === group.key ? 'page' : undefined"
         @click="$emit('group-change', group.key)"
@@ -34,7 +34,7 @@
 
 <script setup>
 import { Search, Sun, Moon, Settings2 } from 'lucide-vue-next'
-import { IS_MAC, NAV_GROUPS, WORKBENCH_ICON } from '../utils/navigation.js'
+import { IS_MAC, NAV_GROUPS, WORKBENCH_ICON, getNavigationTooltip } from '../utils/navigation.js'
 
 defineProps({
   activeGroup: { type: String, required: true },
@@ -52,104 +52,76 @@ function hasFeaturedItem(group) {
 
 <style scoped>
 .workbench-header {
-  height: 60px;
-  min-height: 60px;
   display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding-right: 14px;
-  color: var(--text-primary);
-  background: linear-gradient(180deg, var(--chrome-bg), var(--chrome-bg-muted));
-  border-bottom: 1px solid var(--border-color);
+  flex: 0 0 62px;
+  align-items: center;
+  gap: 24px;
+  padding: 0 18px;
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--border-subtle);
   -webkit-app-region: drag;
 }
-
-.window-controls-space { flex: 0 0 78px; }
-
-.brand {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 105px;
+.window-controls-space { flex: 0 0 78px; margin: 0 -24px 0 -18px; }
+.brand, .global-nav, .header-actions { display: flex; align-items: center; }
+.brand { gap: 9px; font-weight: 750; letter-spacing: -.55px; font-size: 18px; }
+.brand-icon {
+  padding: 4px;
+  stroke-width: 2.4;
+  border-radius: 9px;
+  color: white;
+  background: linear-gradient(140deg, #ad91ff, #6742df 75%);
+  box-shadow: 0 3px 14px var(--accent-soft-strong), inset 0 1px 0 #ffffff55;
 }
-
-.brand-icon { flex: none; color: var(--accent); }
-
-.brand-name {
-  color: var(--text-primary);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
 .global-nav {
   min-width: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
+  flex: 1;
+  gap: 3px;
   overflow-x: auto;
   scrollbar-width: none;
+  padding-block: 4px;
 }
-
 .global-nav::-webkit-scrollbar { display: none; }
-
-.global-nav-item {
+.global-nav-item, .header-actions button {
   -webkit-app-region: no-drag;
-  position: relative;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 0;
-  padding: 0 10px;
-  color: var(--text-muted);
+  flex: none;
+  min-height: 35px;
+  padding: 0 11px;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
   background: transparent;
-  border: 0;
-  border-radius: 0;
-  font-size: 13px;
-  font-weight: 650;
+  font-weight: 550;
   white-space: nowrap;
 }
-
-.global-nav-item::after {
-  position: absolute;
-  right: 10px;
-  bottom: 0;
-  left: 10px;
-  height: 2px;
-  content: '';
-  border-radius: 999px 999px 0 0;
-  background: transparent;
+.global-nav-item.active, .header-actions .active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  font-weight: 700;
 }
-
-.global-nav-item:hover {
-  color: var(--text-primary);
-  background: var(--surface-hover);
-  border-color: transparent;
+.global-nav-item.featured svg { color: var(--accent); }
+.header-actions { gap: 4px; }
+.header-actions button { padding: 0 8px; }
+.header-actions button:first-child {
+  gap: 8px;
+  color: var(--text-muted);
+  border-color: var(--border-color);
+  background: var(--surface-subtle);
+  margin-right: 6px;
+  font-size: 12px;
 }
-
-.global-nav-item.active {
-  color: var(--text-primary);
-  background: transparent;
-}
-
-.global-nav-item.active::after { background: var(--accent); }
-.global-nav-item.featured.active { background: linear-gradient(135deg, var(--accent-soft), var(--ai-accent-soft)); }
-
-@media (max-width: 920px) {
-  .brand { min-width: auto; }
-}
-
-@media (max-width: 700px) {
-  .window-controls-space { flex-basis: 72px; }
-  .brand-copy { display: none; }
+.header-actions kbd { margin-left: 16px; font-size: 11px; }
+@media (max-width: 1120px) {
+  .workbench-header { gap: 14px; }
+  .window-controls-space { margin-right: -14px; }
   .global-nav-item { padding: 0 8px; }
+  .header-actions span, .header-actions kbd { display: none; }
 }
-.global-nav { flex: 1; }
-.global-nav-item > svg { display: none; }
-.header-actions { display:flex;align-items:center;gap:6px;-webkit-app-region:no-drag;flex:none; }
-.header-actions button { padding:7px; min-height:32px; background:transparent; }
-.header-actions kbd { font-size:10px;color:var(--text-muted); }
-@media(max-width:1150px){.header-actions span,.header-actions kbd{display:none}.brand{min-width:auto}.global-nav-item{padding:0 9px}.workbench-header{gap:12px}}
+@media (max-width: 940px) {
+  .workbench-header { flex-basis: 52px; padding-right: 10px; }
+  .global-nav-item > svg { display: none; }
+  .global-nav-item { padding: 0 9px; min-height: 32px; }
+}
+@media (max-width: 810px) {
+  .brand-copy { display: none; }
+}
 </style>

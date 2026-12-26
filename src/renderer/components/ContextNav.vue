@@ -5,10 +5,10 @@
         :class="['nav-chip', { active: item.key === active && (!item.subKey || item.subKey === activeSub) }]"
         :aria-checked="item.key === active && (!item.subKey || item.subKey === activeSub)"
         :title="getNavigationTooltip(item)" @click="emitSelect(item.key, item.subKey)">
+        <component :is="item.icon" :size="16" aria-hidden="true" />
         <span>{{ item.label }}</span>
       </button>
     </div>
-    <span class="nav-note">切换工具，保留草稿</span>
   </div>
 </template>
 
@@ -54,7 +54,10 @@ function onScroll() {
   })
 }
 
-watch(() => props.tools, () => nextTick(updateScrollState))
+watch(() => [props.tools, props.active, props.activeSub], () => nextTick(() => {
+  navRef.value?.querySelector('.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  updateScrollState()
+}))
 
 onMounted(() => {
   const el = navRef.value
@@ -76,13 +79,14 @@ onUnmounted(() => {
 <style scoped>
 .context-nav {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
+  padding-block: 4px;
   scrollbar-width: thin;
   /* context-bar 是窗口拖拽区，交互入口必须显式 no-drag */
   -webkit-app-region: no-drag;
@@ -109,41 +113,26 @@ onUnmounted(() => {
   background: linear-gradient(to left, var(--topbar-bg), transparent);
 }
 
-.nav-segment {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
+.nav-segment { display: flex; flex: none; gap: 4px; }
 .nav-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 3px 10px;
+  min-height: 34px;
+  padding: 6px 13px;
   color: var(--text-secondary);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
+  border-color: transparent;
+  font-size: 13px;
+  font-weight: 550;
   white-space: nowrap;
-  cursor: pointer;
 }
-
-
-.nav-chip:hover {
-  color: var(--text-primary);
-  background: var(--surface-hover);
-}
-
 .nav-chip.active {
-  color: var(--accent);
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  box-shadow: 0 2px 5px var(--panel-shadow);
+  font-weight: 700;
 }
-
-.nav-note { margin-left:auto;color:var(--text-muted);font-size:11px;white-space:nowrap;padding-right:8px; }
-@media(max-width:900px){.nav-note{display:none}}
+.nav-chip.active svg { color: var(--accent); }
+@media (max-width: 900px) {
+  .nav-chip { padding: 4px 9px; min-height: 31px; }
+}
 </style>

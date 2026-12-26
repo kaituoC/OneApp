@@ -4,13 +4,13 @@
       {{ statusLabel }}
     </span>
     <span class="status-right">
-      OneApp v{{ version }} | {{ buildDate }}
+      OneApp v{{ version }} &nbsp; · &nbsp; {{ buildDate }}
     </span>
   </footer>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
 import { TAB_BY_KEY } from '../utils/navigation.js'
 import { TOOL_STATUS_EVENT } from '../utils/toolStatus.js'
 
@@ -18,6 +18,7 @@ const version = __APP_VERSION__
 const buildDate = __BUILD_DATE__
 
 const props = defineProps({
+  task: { type: String, default: '' },
   currentFile: { type: String, default: '' },
   activeTab: { type: String, required: true }
 })
@@ -26,19 +27,25 @@ let clearTimer = null
 
 const statusLabel = computed(() => {
   if (transientStatus.message) return transientStatus.message
-  if (props.activeTab === 'editor') return props.currentFile || '无文件'
-  return TAB_BY_KEY[props.activeTab]?.label || '未知工具'
+  if (props.activeTab === 'editor') return props.currentFile || '未命名文档'
+  const group = TAB_BY_KEY[props.activeTab]?.label || '未知工具'
+  return props.task && props.task !== group ? group + '  /  ' + props.task : group
 })
+
+function clearStatus() {
+  clearTimeout(clearTimer)
+  transientStatus.message = ''
+  transientStatus.tone = 'default'
+  clearTimer = null
+}
+
+watch(() => [props.activeTab, props.task], clearStatus)
 
 function onToolStatus(event) {
   transientStatus.message = event.detail?.message || ''
   transientStatus.tone = event.detail?.tone || 'default'
   if (clearTimer) clearTimeout(clearTimer)
-  clearTimer = setTimeout(() => {
-    transientStatus.message = ''
-    transientStatus.tone = 'default'
-    clearTimer = null
-  }, 3200)
+  clearTimer = setTimeout(clearStatus, 3200)
 }
 
 onMounted(() => window.addEventListener(TOOL_STATUS_EVENT, onToolStatus))
@@ -53,8 +60,8 @@ onUnmounted(() => {
   background: var(--status-bar-bg);
   color: var(--status-bar-text);
   border-top: 1px solid var(--border-subtle);
-  padding: 0 12px;
-  font-size: 12px;
+  padding: 0 var(--page-gap);
+  font-size: 11px;
   display: flex;
   justify-content: space-between;
   height: 24px;
@@ -70,6 +77,6 @@ onUnmounted(() => {
 .status-item.error { color: var(--error); }
 .status-right {
   flex: none;
-  opacity: 0.72;
+  color: var(--text-muted);
 }
 </style>

@@ -278,7 +278,7 @@ const SEARCH_ALIASES = {
   csv: '表格 JSON 转换', sql: '格式化 压缩', xml: '格式化 压缩',
   base64: '编码 解码', url: '编码 解码', unicode: '转义 编码 解码',
   jwt: 'token 解码', hash: '摘要 md5 sha', base: '二进制 十六进制',
-  convert: '日期 时间戳 秒 毫秒', offset: '时间计算 加法 减法 加减法 推算 倒推 天 小时 偏移 offset',
+  convert: '日期 时间戳 秒 毫秒', offset: '时间计算 加法 减法 加减法 推算 倒推 年月日时分秒 月末 天 小时 偏移 offset',
   difference: '相差 间隔 时长 duration diff', cron: '定时 表达式', timezone: '城市 世界时间',
   case: '大小写 命名风格', sort: '排序', dedupe: '去重', qr: '二维码 PNG'
 }

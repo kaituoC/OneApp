@@ -31,6 +31,7 @@ describe('navigation metadata', () => {
     expect(tasks.map(x => x.subKey)).toEqual(['convert', 'offset', 'difference', 'cron', 'timezone'])
     expect(tasks.every(x => x.icon && x.key === 'time')).toBe(true)
     expect(searchTools('时间加减')[0].subKey).toBe('offset')
+    expect(searchTools('年月日')[0].subKey).toBe('offset')
     expect(searchTools('时间差')[0].subKey).toBe('difference')
     expect(searchTools('时长')[0].subKey).toBe('difference')
   })

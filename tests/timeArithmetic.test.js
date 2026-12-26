@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOffset, compareTimes, parseDuration, splitExpression } from '../src/renderer/utils/timeArithmetic.js'
+import { applyOffset, compareTimes, parseDuration, parseDurationParts, splitExpression, timeSearchCommand } from '../src/renderer/utils/timeArithmetic.js'
 
 describe('本地时刻推算', () => {
   it.each(['当前时间+2天23小时', '现在 ＋ 2天 23小时', 'now + 2D 23h'])('识别 %s 并跨年', expression => {
@@ -25,7 +25,42 @@ describe('本地时刻推算', () => {
     expect(applyOffset(0, input, 1)).not.toHaveProperty('ms')
   })
 
+  it.each([
+    ['2024-01-31', '1个月', 1, '2024-02-29'],
+    ['2025-03-31', '1月', -1, '2025-02-28'],
+    ['2024-02-29', '1年', 1, '2025-02-28'],
+    ['2024-02-29', '1年1个月', 1, '2025-03-29'],
+    ['2024-01-31', '1mo1日', 1, '2024-03-01'],
+    ['2024-03-31', '1个月1天', -1, '2024-02-28'],
+    ['2025-01-31', '13个月', -1, '2023-12-31'],
+    ['0099-01-31', '1年1个月', 1, '0100-02-28'],
+    ['0000-01-31', '1月', 1, '0000-02-29']
+  ])('从 %s 按日历推算 %s，方向 %i，得到 %s', (from, duration, sign, expected) => {
+    expect(applyOffset(from + ' 14:35:06', duration, sign).date).toBe(expected + ' 14:35:06')
+  })
+
+  it('年月先定位到目标月，再加实际经过秒数，允许分项留空和进位', () => {
+    const base = '2024-01-31 23:59:59'
+    const parts = parseDurationParts('1y 1mo 1日 2时 60M 30秒30s')
+    expect(parts).toEqual({ years: '1', months: '1', days: '1', hours: '2', minutes: '60', seconds: '60' })
+    expect(applyOffset(base, parts, 1)).toMatchObject({
+      date: '2025-03-02 03:00:59', duration: '1 年 1 个月 1 天 3 小时 1 分'
+    })
+    expect(applyOffset(base, { months: '1', days: '' }, 1).duration).toBe('1 个月')
+    expect(applyOffset(base, {}, -1)).toMatchObject({ date: base, duration: '0 秒' })
+    expect(timeSearchCommand('当前时间-1年2个月')).toEqual({ sign: -1, duration: '1年2个月' })
+    expect(parseDuration('1月')).toBeNull()
+    expect(parseDuration('1M')).toBe(60)
+  })
+
+  it.each(['-1', '1.5', '1e2', '1a', '9'.repeat(25)])('分项拒绝无效数值 %s', value => {
+    expect(applyOffset(0, { years: value }, 1)).toHaveProperty('error')
+    expect(applyOffset(0, { hours: value }, -1)).not.toHaveProperty('ms')
+  })
+
   it('不允许结果超出可复用的年份范围', () => {
+    expect(applyOffset('0000-01-01 00:00:00', '1月', -1).error).toBeTruthy()
+    expect(applyOffset('9999-02-01 00:00:00', '1年', 1).error).toBeTruthy()
     expect(applyOffset('9999-12-31 23:59:59', '1s', 1).error).toBeTruthy()
     expect(applyOffset(0, '1000000000d', -1).error).toBeTruthy()
   })

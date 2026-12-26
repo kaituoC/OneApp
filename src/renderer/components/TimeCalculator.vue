@@ -1,5 +1,5 @@
 <template>
-  <section v-show="section === 'offset'" class="time-grid" aria-label="时间加减">
+  <section v-show="section === 'offset'" class="time-grid offset-grid" aria-label="时间加减">
     <div class="time-card tool-panel">
       <div class="time-title">
         <ClockArrowUp :size="18" />时间推算
@@ -12,23 +12,33 @@
         </div>
         <TimeInput label="起始时间" :model-value="base" @update:model-value="fixed = $event" />
       </div>
-      <div class="field-group">
-        <label class="time-label" for="duration">加减时长</label>
+      <div class="field-group duration-group" role="group" aria-label="加减时长">
         <div class="time-row duration-row">
+          <span class="time-label">加减时长</span>
           <div class="tool-segmented" role="radiogroup" aria-label="加减方向" @keydown="handleSegmentedKeydown">
             <button v-for="op in operations" :key="op.sign" role="radio" :aria-checked="sign === op.sign"
               :class="{ active: sign === op.sign }" @click="sign = op.sign">
               <component :is="op.icon" :size="15" aria-hidden="true" />{{ op.label }}
             </button>
           </div>
-          <input id="duration" v-model="duration" aria-label="加减时长" type="text"
-            placeholder="2天23小时 或 2d 23h" spellcheck="false" @focus="$event.target.select()" />
+          <button class="time-link" :disabled="!hasDuration" @click="replaceDuration({})">清零</button>
+        </div>
+        <div class="duration-fields">
+          <label v-for="field in durationFields" :key="field.key" class="duration-field">
+            <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"
+              :aria-label="field.label" :value="duration[field.key] ?? ''" spellcheck="false"
+              :title="(duration[field.key] || '0') + field.label"
+              @focus="$event.target.select()" @paste="pasteDuration"
+              @input="duration = { ...duration, [field.key]: $event.target.value }" />
+            <span>{{ field.label }}</span>
+          </label>
         </div>
         <div class="time-row presets" aria-label="常用时长">
-          <button v-for="preset in presets" :key="preset" :aria-pressed="duration === preset" @click="usePreset(preset)">{{ preset }}</button>
+          <button v-for="preset in presets" :key="preset.label" :aria-pressed="activePreset === preset"
+            @click="activePreset !== preset && replaceDuration(preset.parts)">{{ preset.label }}</button>
         </div>
       </div>
-      <p class="time-note">支持天、小时、分、秒（d / h / m / s），1 天按 24 小时计算。</p>
+      <p class="time-note">年月按日历推算，日期超出时取月末。1 天 = 24 小时。</p>
     </div>
     <div class="time-card tool-panel time-result">
       <div class="time-title"><CalendarCheck :size="18" />推算结果
@@ -92,7 +102,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ArrowUpDown, ClockArrowUp, CalendarCheck, Copy, CornerUpLeft, Hourglass, Minus, Plus, Timer, Undo2 } from 'lucide-vue-next'
-import { applyOffset, compareTimes, splitExpression } from '../utils/timeArithmetic.js'
+import { applyOffset, compareTimes, durationFields, parseDurationParts, splitExpression } from '../utils/timeArithmetic.js'
 import { handleSegmentedKeydown } from '../utils/segmentedControl.js'
 import { useInputUndo } from '../composables/useInputUndo.js'
 import TimeInput from './TimeInput.vue'
@@ -100,10 +110,15 @@ import TimeInput from './TimeInput.vue'
 const props = defineProps({ section: { type: String, required: true }, now: { type: Number, required: true } })
 const emit = defineEmits(['copy'])
 const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' })
-const presets = ['15分钟', '1小时', '1天', '7天', '2天23小时']
+const presets = ['15分钟', '1小时', '1天', '7天', '1个月', '2天23小时']
+  .map(label => ({ label, parts: parseDurationParts(label) }))
 const operations = [{ sign: 1, label: '加', icon: Plus }, { sign: -1, label: '减', icon: Minus }]
 const sign = ref(1)
-const duration = ref('2天23小时')
+const duration = ref(parseDurationParts('2天23小时'))
+const hasDuration = computed(() => durationFields.some(({ key }) => duration.value[key]))
+const activePreset = computed(() => presets.find(preset =>
+  durationFields.every(({ key }) => (duration.value[key] || '').replace(/^0+/, '') === (preset.parts[key] || ''))
+))
 const fixed = ref(null)
 const following = computed({
   get: () => fixed.value === null,
@@ -111,14 +126,6 @@ const following = computed({
 })
 const base = computed(() => following.value ? props.now : fixed.value)
 const offset = computed(() => applyOffset(base.value, duration.value, sign.value))
-
-watch(duration, value => {
-  const parts = splitExpression(value)
-  if (!parts.sign) return
-  if (parts.now) following.value = true
-  sign.value = parts.sign
-  duration.value = parts.duration
-}, { flush: 'sync' })
 
 const start = ref(''), end = ref('')
 let initialized = false
@@ -139,17 +146,25 @@ const totals = computed(() => {
 })
 
 const { replace, canUndo, undo } = useInputUndo([start, end, fixed, sign, duration], () => props.section)
-function applySearch(command) {
+function replaceDuration(parts, command = {}) {
   replace([fixed, sign, duration], () => {
-    fixed.value = null
-    sign.value = command.sign
-    duration.value = command.duration
+    if (command.now) fixed.value = null
+    if (command.sign) sign.value = command.sign
+    duration.value = parts
   })
 }
-defineExpose({ applySearch })
-function usePreset(value) {
-  replace([duration], () => { duration.value = value })
+function pasteDuration(event) {
+  // 普通数字仍由当前字段接收，只有完整表达式才替换整组。
+  const command = splitExpression(event.clipboardData.getData('text/plain'))
+  const parts = parseDurationParts(command.duration)
+  if (!parts) return
+  event.preventDefault()
+  replaceDuration(parts, command)
 }
+function applySearch(command) {
+  replaceDuration(parseDurationParts(command.duration), { now: true, sign: command.sign })
+}
+defineExpose({ applySearch })
 function reuseResult() {
   replace([fixed], () => { fixed.value = offset.value.ms })
 }
@@ -169,9 +184,27 @@ function swap() {
 <style scoped>
 .follow { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-secondary); font-weight: 400; font-size: 12px; }
 .follow input { width: 14px; height: 14px; }
-.duration-row input { flex: 1; }
-.duration-row .tool-segmented { flex: none; }
-.duration-row button { min-height: 38px; padding-inline: 14px; gap: 4px; }
+.duration-group { container-type: inline-size; }
+.duration-row .tool-segmented button { padding-inline: 12px; gap: 4px; }
+.duration-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.duration-field { position: relative; min-width: 0; }
+.duration-field input { width: 100%; padding-inline: 6px 24px; text-align: center; }
+.duration-field input:invalid { border-color: var(--error); }
+.duration-field span {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  right: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  pointer-events: none;
+}
+.duration-field:focus-within span { color: var(--accent); }
+@container (max-width: 470px) {
+  .duration-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.time-result .time-title { flex-wrap: wrap; }
+.result-tag { overflow-wrap: anywhere; }
 .presets { flex-wrap: wrap; margin-top: 3px; }
 .presets button { background: transparent; padding: 4px 10px; font-size: 12px; min-height: 29px; color: var(--text-secondary); }
 .presets [aria-pressed="true"] { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
@@ -180,8 +213,11 @@ function swap() {
 .elapsed { font-size: clamp(20px, 2.1vw, 28px); font-variant-numeric: tabular-nums; }
 .swap, .time-result > button { align-self: flex-start; }
 .unit-results { display: grid; }
+@media (max-height: 650px) {
+  .offset-grid .time-card { gap: 10px; padding-block: 12px; }
+}
 @media (max-width: 960px), (max-height: 700px) {
-  .duration-row button { min-height: 34px; padding-inline: 8px; }
+  .duration-row .tool-segmented button { padding-inline: 8px; }
   .presets button { padding: 3px 7px; }
   .presets { gap: 5px; }
   .target-date { font-size: 14px; }

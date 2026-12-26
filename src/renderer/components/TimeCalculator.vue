@@ -26,7 +26,7 @@
         <div class="duration-fields">
           <label v-for="field in durationFields" :key="field.key" class="duration-field">
             <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"
-              :aria-label="field.label" :value="duration[field.key] ?? ''" spellcheck="false"
+              :aria-label="field.label" :value="duration[field.key] ?? '0'" spellcheck="false"
               :title="(duration[field.key] || '0') + field.label"
               @focus="$event.target.select()" @paste="pasteDuration"
               @input="duration = { ...duration, [field.key]: $event.target.value }" />
@@ -42,7 +42,7 @@
     </div>
     <div class="time-card tool-panel time-result">
       <div class="time-title"><CalendarCheck :size="18" />推算结果
-        <span v-if="!offset.error" class="result-tag">{{ offset.duration }}{{ sign > 0 ? '后' : '前' }}</span>
+        <span v-if="!offset.error" class="result-tag">{{ hasDuration ? offset.duration + (sign > 0 ? '后' : '前') : '与起点相同' }}</span>
       </div>
       <p v-if="offset.error" class="time-error" role="alert">{{ offset.error }}</p>
       <template v-else>
@@ -114,8 +114,8 @@ const presets = ['15分钟', '1小时', '1天', '7天', '1个月', '2天23小时
   .map(label => ({ label, parts: parseDurationParts(label) }))
 const operations = [{ sign: 1, label: '加', icon: Plus }, { sign: -1, label: '减', icon: Minus }]
 const sign = ref(1)
-const duration = ref(parseDurationParts('2天23小时'))
-const hasDuration = computed(() => durationFields.some(({ key }) => duration.value[key]))
+const duration = ref({})
+const hasDuration = computed(() => durationFields.some(({ key }) => /[^0]/.test(duration.value[key] ?? '')))
 const activePreset = computed(() => presets.find(preset =>
   durationFields.every(({ key }) => (duration.value[key] || '').replace(/^0+/, '') === (preset.parts[key] || ''))
 ))

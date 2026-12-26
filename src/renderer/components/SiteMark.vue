@@ -7,13 +7,21 @@
 
 <script setup>
 import { computed } from 'vue'
-import { Github, Figma, Dribbble, NotebookPen, Braces, BookOpen, Package, Layers3, CodeXml, PenTool, Boxes, Zap } from 'lucide-vue-next'
+import {
+  Github, Figma, Dribbble, NotebookPen, Braces, BookOpen, FileType, Terminal, CodeXml, PenTool, Boxes, Zap,
+  PawPrint, Search, Globe, SearchCheck, TvMinimal, Play, Clapperboard, Youtube, Newspaper, Radio,
+  FileText, LibraryBig, MessageCircle, Podcast
+} from 'lucide-vue-next'
 
 const props = defineProps({ link: { type: Object, required: true } })
 const marks = new Map([
+  ['baidu.com', PawPrint], ['bing.com', Search], ['sogou.com', SearchCheck], ['so.com', Globe],
+  ['bilibili.com', TvMinimal], ['v.qq.com', Play], ['iqiyi.com', Clapperboard], ['youtube.com', Youtube],
+  ['news.cn', Newspaper], ['news.sina.com.cn', Radio], ['news.cctv.com', Podcast], ['thepaper.cn', FileText],
+  ['zhihu.com', MessageCircle], ['douban.com', LibraryBig], ['zh.wikipedia.org', BookOpen],
   ['github.com', Github], ['developer.mozilla.org', Braces], ['figma.com', Figma],
-  ['notion.com', NotebookPen], ['stackoverflow.com', Layers3], ['npmjs.com', Package],
-  ['yuque.com', BookOpen], ['dribbble.com', Dribbble], ['cn.vuejs.org', CodeXml],
+  ['notion.com', NotebookPen], ['python.org', Terminal], ['typescriptlang.org', FileType],
+  ['dribbble.com', Dribbble], ['cn.vuejs.org', CodeXml],
   ['nodejs.org', Boxes], ['lucide.dev', PenTool], ['cn.vite.dev', Zap]
 ])
 const icon = computed(() => marks.get(new URL(props.link.url).hostname.replace(/^www\./, '')))

@@ -217,6 +217,15 @@ Agent 研讨室额外使用事件型 IPC：主进程通过 `webContents.send('ag
 
 Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲染层通过 `AgentWorkshopTab.vue` 的 `navigator.platform` 门控显示「暂不支持」。
 
+### 共享逻辑
+
+`src/shared/` 供主进程和渲染进程共同引用，保持纯逻辑，不从两端反向加载界面或 IPC 模块。
+
+- `projectLinks.js` 从项目元数据派生公开仓库和更新地址。
+- `portal.js` 校验、规范化与查询网址目录。
+- `updateHelper.js`：语义化版本解析/比较、GitHub Release 响应归一化和更新说明摘要，供 Settings 更新检查与主进程 IPC 支撑逻辑复用
+- `agentWorkshopHelper.js`：Agent 研讨室与进程无关的纯逻辑——常量/状态枚举、就绪态与配置派生（readyAgents、三态 agentCardState、moderator 默认与回退、validateStart、主进程侧 validateStartParams）、代理配置（DEFAULT_PROXY_CONFIG、normalizeProxyConfig、validateProxyConfig，及 `PROXY_ENV_MAP` 表驱动的 `buildAgentEnvironment`——启用时按开关注入大小写 `HTTP(S)_PROXY`/`ALL_PROXY`，关闭时清理继承的代理变量）、调用次数估算（2n+1）、三阶段 prompt 构造（含只读/plan-only/不反问约束）、minimal 仓库上下文、研讨记录 Markdown 导出；两端共用、可单测
+
 ### 渲染工具函数
 
 `src/renderer/utils/` 中核心逻辑尽量保持纯函数、可单测：
@@ -232,8 +241,6 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `regexHelper.js`：runRegex — 编译正则并执行匹配，返回 `{ success, matches/error }`，含捕获组位置/命名、命中计数与海量匹配截断；被 Web Worker 引用且可独立单元测试
 - `encodeHelper.js`：编码工具合集纯逻辑——base64Encode/Decode（TextEncoder 处理 UTF-8）、urlEncode/Decode、decodeJWT（三段拆分 + exp/iat/nbf 转可读时间，不验签）、hashAll（MD5 via js-md5 + SHA-1/256/512 via crypto.subtle，异步）、convertBase（BigInt 四进制联动）、unicodeEscape/Unescape（`\u` / `\u{}` / HTML 实体三格式），均返回 `{ success, result/error }`
 - `textHelper.js`：文本处理纯逻辑——getTextStats（字符/字数/行数/非空行/UTF-8 字节）、convertTextCase（大小写与命名风格转换）、sortLines、dedupeLines，供 TextTab 与单测复用
-- `updateHelper.js`：语义化版本解析/比较、GitHub Release 响应归一化和更新说明摘要，供 Settings 更新检查与主进程 IPC 支撑逻辑复用
-- `agentWorkshopHelper.js`：Agent 研讨室与进程无关的纯逻辑——常量/状态枚举、就绪态与配置派生（readyAgents、三态 agentCardState、moderator 默认与回退、validateStart、主进程侧 validateStartParams）、代理配置（DEFAULT_PROXY_CONFIG、normalizeProxyConfig、validateProxyConfig，及 `PROXY_ENV_MAP` 表驱动的 `buildAgentEnvironment`——启用时按开关注入大小写 `HTTP(S)_PROXY`/`ALL_PROXY`，关闭时清理继承的代理变量）、调用次数估算（2n+1）、三阶段 prompt 构造（含只读/plan-only/不反问约束）、minimal 仓库上下文、研讨记录 Markdown 导出；渲染进程与主进程双向 import、可单测
 - `safeMarkdown.js`：`marked` 解析 + `DOMPurify` 消毒的安全 Markdown 渲染（剥离 `<script>`/`on*`/`javascript:`，外链补 `target=_blank`+`rel=noopener`），供 Agent 研讨室时间线 `v-html` 使用；测试在 jsdom 环境下运行
 
 ### 主要组件
@@ -260,6 +267,8 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 
 ### Composables 与 Worker
 
+- `usePreferences.js` 管理工作台设置、主题同步和串行增量保存。确认成功后才更新快照，保留在途变更。
+
 - `composables/useEditorFile.js`：编辑器打开、新建、真实保存/互斥、匿名替换 guard、named dirty 缓存、批量保存和关闭快照；固定命令由 App/Main 统一分发。
 - `composables/useInputUndo.js`：清空、互换、预设或发送输入操作的一次局部撤销；后续编辑或工具上下文变化使快照失效，不替代系统编辑撤销。
 - `composables/useRegexMatcher.js`：封装正则匹配 Worker 的生命周期，维护完整输入签名，输入变化立即失效旧结果，丢弃乱序响应，超时（1.5s）通过 `terminate` 兜底并重建待命 Worker，组件卸载时释放，避免灾难性回溯冻结 UI。
@@ -273,7 +282,11 @@ electron-vite 构建三个独立 bundle：
 - `out/preload/preload.mjs`：预加载脚本
 - `out/renderer/`：渲染进程生产产物；开发模式通过 Vite 开发服务器提供
 
-资源文件 `electron/assets/icon.*` 通过 `electron.vite.config.js` 的自定义插件复制到 `out/main/assets/`。
+`electron/assets/icon.png` 是 1024 像素透明母图。使用 macOS 上的 `npm run icons` 更新 ICNS、ICO 和标题栏小图标。构建只复制主进程使用的 PNG，渲染图标由 Vite 处理。
+
+打包仅选择 `out/` 和必要依赖。已编译进渲染产物的前端库排除重复源码，保留运行时依赖与第三方许可。修改依赖时检查 `build.files` 和实际应用归档。
+
+`npm run check:privacy` 在本机检查 Git 跟踪及未忽略的新文件，报告类别和位置。该检查不涵盖历史或截图内容。
 
 ## 配置与持久化
 

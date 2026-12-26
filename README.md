@@ -1,4 +1,4 @@
-# OneApp
+# <img src="electron/assets/brand.png" width="40" alt=""> OneApp
 
 多功能开发工具桌面应用，集成个人网址导航、统一编辑器（Markdown / HTML 自动识别）、数据工具（JSON / YAML / CSV / SQL / XML / JSONPath）、文本对比、文本处理、生成器（含二维码）、时间与 Cron、正则测试、编码工具合集、Agent 研讨室和应用级更新检查。
 
@@ -228,6 +228,10 @@ npm install --registry=https://registry.npmmirror.com
 
 ### 开发模式
 
+使用 `npm run check:privacy` 在本机检查当前文件中的疑似敏感信息。它不会上传文件内容，也不会扫描 Git 历史或识别图片文字。
+
+应用图标源为 `electron/assets/icon.png`。在 macOS 上运行 `npm run icons` 可重新生成各平台图标。日常构建直接使用仓库内的成品。
+
 ```bash
 # 本地开发模式
 npm run dev
@@ -283,9 +287,11 @@ OneApp/
 │   ├── main.js          # 主进程入口
 │   └── assets/          # 应用图标
 ├── preload.cjs          # 预加载脚本（IPC 桥接）
+├── src/shared/          # 主进程与界面共用的纯逻辑
 ├── src/renderer/
 │   ├── App.vue          # 根组件
 │   ├── components/      # UI 组件
+│   ├── composables/     # 偏好保存与交互状态
 │   ├── utils/           # 工具函数
 │   └── styles/          # 全局样式
 ├── electron.vite.config.js  # 构建配置

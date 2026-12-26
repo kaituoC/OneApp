@@ -1,20 +1,18 @@
 import path from 'path'
-import { createUpdateCheckResult } from '../src/renderer/utils/updateHelper.js'
+import { createUpdateCheckResult } from '../src/shared/updateHelper.js'
+import { LATEST_RELEASE_URL } from '../src/shared/projectLinks.js'
 
-export const LATEST_RELEASE_URL = 'https://api.github.com/repos/kaituoC/OneApp/releases/latest'
+export { LATEST_RELEASE_URL }
 export const UPDATE_CHECK_TIMEOUT_MS = 10_000
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 
-export function resolveMessageBoxIconPath({
+export function resolveAppIconPath({
   isDev = process.env.NODE_ENV === 'development',
   dirname,
   existsSync
 }) {
-  const candidates = isDev
-    ? [path.join(dirname, '../../electron/assets/icon.png')]
-    : [path.join(dirname, 'assets/icon.png')]
-
-  return candidates.find(candidate => existsSync(candidate)) || ''
+  const icon = path.join(dirname, isDev ? '../../electron/assets/icon.png' : 'assets/icon.png')
+  return existsSync(icon) ? icon : ''
 }
 
 function getHeader(response, name) {

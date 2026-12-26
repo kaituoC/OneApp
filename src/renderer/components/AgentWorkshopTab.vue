@@ -212,7 +212,7 @@ import {
   buildMessageNavigationTargets,
   agentsForDiscussionPhase,
   getWorkshopUiStage
-} from '../utils/agentWorkshopHelper.js'
+} from '../../shared/agentWorkshopHelper.js'
 
 const props = defineProps({
   isActive: { type: Boolean, default: false },

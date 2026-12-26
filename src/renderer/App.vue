@@ -130,10 +130,15 @@ import {
   isPortalNavigationEvent,
   isNumericNavigationEvent
 } from './utils/navigation.js'
+import { usePreferences } from './composables/usePreferences.js'
 import { SEND_TO_KEY, PENDING_INPUT_KEY, provideSendTo } from './composables/useSendTo.js'
 
 const windowApi = window.electronAPI
-const directory = ref(null), portalError = ref(''), startOnPortal = ref(false)
+const {
+  workDir, theme: currentTheme, fontSize: editorFontSize, recentFiles, updateCheckOnLaunch, recentTabByGroup,
+  nativeDark, effectiveTheme, startOnPortal, setPortalStart, loadPreferences
+} = usePreferences(windowApi)
+const directory = ref(null), portalError = ref('')
 async function loadPortal() {
   portalError.value = ''
   try { directory.value = await windowApi.portal.read() }
@@ -143,29 +148,14 @@ async function visit(id) {
   try { await windowApi.portal.open(id) }
   catch { publishToolStatus('打开网站失败，请检查网址和默认浏览器。', 'error') }
 }
-async function setPortalStart(enabled) {
-  try {
-    await windowApi.setStore({ startOnPortal: enabled })
-    startOnPortal.value = enabled
-    publishToolStatus(enabled ? '启动时显示网址导航' : '启动时显示编辑器', 'success')
-  } catch { publishToolStatus('未能保存启动偏好', 'error') }
-}
 const editorTabRef = ref(null), previousTool = ref('editor'), closeState = ref('idle')
-const nativeDark = ref(false)
-const effectiveTheme = computed(() => currentTheme.value === 'system' ? (nativeDark.value ? 'dark' : 'light') : currentTheme.value)
-let preferencesLoaded = false, lastPreferences = {}, settingsFocus = null
+let settingsFocus = null
 const subscriptions = []
 let composing = false
 const beginComposition = () => { composing = true }
 const endComposition = () => { composing = false }
 const activeTab = ref('editor')
 const currentFile = ref('')
-const workDir = ref('')
-const currentTheme = ref('dark')
-const editorFontSize = ref(14)
-const recentFiles = ref([])
-const updateCheckOnLaunch = ref(false)
-const recentTabByGroup = ref({})
 // 会话级子工具选择，不持久化（与 recentTabByGroup 的持久化范围区分）
 const activeSubToolByTab = ref({ ...DEFAULT_SUB_TOOL })
 
@@ -222,37 +212,11 @@ function handleGroupChange(groupKey) {
   setActiveTab(next)
 }
 
-function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme)
-}
-
-function preferences() {
-  return { workDir:workDir.value, theme:currentTheme.value, fontSize:editorFontSize.value, recentFiles:[...recentFiles.value], updateCheckOnLaunch:updateCheckOnLaunch.value, recentTabByGroup:{...recentTabByGroup.value} }
-}
 onMounted(async () => {
-  const store = await windowApi.getStore()
-  startOnPortal.value = store.startOnPortal === true
-  if (startOnPortal.value) activeTab.value = 'portal'
   loadPortal()
-  workDir.value = store.workDir || ''
-  currentTheme.value = ['dark','light','system'].includes(store.theme) ? store.theme : 'dark'
-  editorFontSize.value = Number.isInteger(store.fontSize) && store.fontSize >= 10 && store.fontSize <= 24 ? store.fontSize : 14
-  recentFiles.value = Array.isArray(store.recentFiles) ? store.recentFiles : []
-  updateCheckOnLaunch.value = store.updateCheckOnLaunch === true
-  recentTabByGroup.value = store.recentTabByGroup || {}
-  nativeDark.value = !!store.nativeDark
-  await nextTick()
-  lastPreferences = preferences(); preferencesLoaded = true
-  applyTheme(effectiveTheme.value)
+  await loadPreferences()
+  if (startOnPortal.value) activeTab.value = 'portal'
 })
-watch([workDir,currentTheme,editorFontSize,recentFiles,updateCheckOnLaunch,recentTabByGroup], () => {
-  if (!preferencesLoaded) return
-  const next = preferences(), patch = {}
-  for (const [key,value] of Object.entries(next)) if (JSON.stringify(value) !== JSON.stringify(lastPreferences[key])) patch[key] = value
-  lastPreferences = next
-  if (Object.keys(patch).length) windowApi.setStore(patch)
-}, {deep:true})
-watch(effectiveTheme, applyTheme)
 watch(activeTab, value => windowApi.commands?.setEditorActive(value === 'editor'), {immediate:true})
 function returnFromSettings() {
   setActiveTab(previousTool.value)

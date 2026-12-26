@@ -1,7 +1,7 @@
 // 单次 agent 调用执行器：spawn 子进程（shell:false，独立进程组），
 // 把 prompt 写入 stdin，收集 stdout/stderr，支持超时与取消（杀整个进程组），输出超限截断。
 import { spawn } from 'child_process'
-import { DEFAULT_TIMEOUT_MS, STORE_LIMIT_BYTES } from '../../src/renderer/utils/agentWorkshopHelper.js'
+import { DEFAULT_TIMEOUT_MS, STORE_LIMIT_BYTES } from '../../src/shared/agentWorkshopHelper.js'
 
 function truncateOutput(s) {
   if (s.length <= STORE_LIMIT_BYTES) return { text: s, truncated: false }

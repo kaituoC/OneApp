@@ -5,7 +5,7 @@ vi.mock('../electron/agentWorkshop/records.js',()=>({createRecordStore:()=>({sav
 vi.mock('../electron/agentWorkshop/gitSafety.js',()=>({isGitRepo:()=>false,readGitStatus:()=>'',readGitBranch:()=>null,gitSafetyResult:()=>({ok:true})}))
 vi.mock('../electron/agentWorkshop/orchestrator.js',()=>({runDiscussion:mocks.discussion}))
 import {registerAgentWorkshopIpc} from '../electron/agentWorkshop/ipc.js'
-import {STORE_KEYS} from '../src/renderer/utils/agentWorkshopHelper.js'
+import {STORE_KEYS} from '../src/shared/agentWorkshopHelper.js'
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j});return {promise,resolve,reject}}
 function setup(runner,canStart){
  const handlers={},data=new Map([[STORE_KEYS.repoDir,'/tmp'],[STORE_KEYS.availability,{codex:{installed:true,resolvedPath:'/fake/codex',loggedIn:true,version:'1'}}]])

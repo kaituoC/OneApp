@@ -20,7 +20,7 @@
 import { computed } from 'vue'
 import AppDialog from './AppDialog.vue'
 import { renderReleaseNotes, getReleaseNoteLink } from '../utils/releaseNotes.js'
-import { isSafeGitHubUrl } from '../utils/updateHelper.js'
+import { isSafeGitHubUrl } from '../../shared/updateHelper.js'
 const props = defineProps({ result: { type: Object, default: null } })
 const emit = defineEmits(['close'])
 const notesHtml = computed(() => renderReleaseNotes(props.result?.notesMarkdown || props.result?.notesSummary))

@@ -9,7 +9,7 @@ import {
   buildRound1Prompt,
   buildRound2Prompt,
   buildFinalPrompt
-} from '../../src/renderer/utils/agentWorkshopHelper.js'
+} from '../../src/shared/agentWorkshopHelper.js'
 
 export async function runDiscussion(opts) {
   const {

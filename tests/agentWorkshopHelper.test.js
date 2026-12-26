@@ -27,7 +27,7 @@ import {
   agentsForDiscussionPhase,
   getWorkshopUiStage,
   exportMarkdown
-} from '../src/renderer/utils/agentWorkshopHelper.js'
+} from '../src/shared/agentWorkshopHelper.js'
 
 describe('常量与模型', () => {
   it('V1 仅支持 codex 与 claude 两个 agent', () => {

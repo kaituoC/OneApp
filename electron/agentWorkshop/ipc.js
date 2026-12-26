@@ -21,7 +21,7 @@ import {
   STORE_KEYS,
   RUN_STATUS,
   MESSAGE_TYPE
-} from '../../src/renderer/utils/agentWorkshopHelper.js'
+} from '../../src/shared/agentWorkshopHelper.js'
 
 const isExistingDir = (dir) => {
   try { return typeof dir === 'string' && !!dir && fs.statSync(dir).isDirectory() } catch { return false }

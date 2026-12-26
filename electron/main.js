@@ -8,7 +8,7 @@ import { createFileAccess } from './fileAccess.js'
 import os from 'node:os'
 import { createCloseGuard } from './closeGuard.js'
 import { registerAgentWorkshopIpc } from './agentWorkshop/ipc.js'
-import { checkForUpdates, isUpdateCheckDue, resolveMessageBoxIconPath } from './appDialogs.js'
+import { checkForUpdates, isUpdateCheckDue, resolveAppIconPath } from './appDialogs.js'
 import { createClipboardWriter } from './clipboard.js'
 import { createPortal } from './portal.js'
 
@@ -131,12 +131,12 @@ function scheduleLaunchUpdateCheck(window) {
   })
 }
 
-function getMessageBoxIcon() {
-  const iconPath = resolveMessageBoxIconPath({
-    dirname: __dirname,
-    existsSync: fs.existsSync
-  })
-  return iconPath ? nativeImage.createFromPath(iconPath) : undefined
+let appIcon
+function getAppIcon() {
+  if (appIcon) return appIcon
+  const iconPath = resolveAppIconPath({ dirname: __dirname, existsSync: fs.existsSync })
+  if (iconPath) appIcon = nativeImage.createFromPath(iconPath)
+  return appIcon
 }
 
 function normalizeMessageBoxOptions(options = {}) {
@@ -156,7 +156,7 @@ function normalizeMessageBoxOptions(options = {}) {
     dialogOptions.checkboxChecked = Boolean(options.checkboxChecked)
   }
 
-  const icon = getMessageBoxIcon()
+  const icon = getAppIcon()
   if (icon && !icon.isEmpty()) {
     dialogOptions.icon = icon
   }
@@ -165,28 +165,14 @@ function normalizeMessageBoxOptions(options = {}) {
 }
 
 function createWindow() {
-  // 开发模式: __dirname = out/main/, assets 在 electron/assets/
-  // 生产模式: __dirname = resources/app.asar/electron/, assets 在同目录
-  const isDev = process.env.NODE_ENV === 'development'
-  const iconPath = isDev
-    ? path.join(__dirname, '../../electron/assets/icon.png')
-    : path.join(__dirname, 'assets/icon.png')
-
-  // Mac Dock 图标
-  if (process.platform === 'darwin') {
-    const dockIconPath = isDev
-      ? path.join(__dirname, '../../electron/assets/icon.png')
-      : path.join(__dirname, 'assets/icon.png')
-    if (fs.existsSync(dockIconPath)) {
-      app.dock.setIcon(nativeImage.createFromPath(dockIconPath))
-    }
-  }
+  const icon = getAppIcon()
+  if (process.platform === 'darwin' && icon && !icon.isEmpty()) app.dock.setIcon(icon)
 
   mainWindow = new BrowserWindow({
     ...restoreBounds(store.get('windowBounds'), screen.getAllDisplays().map(d => d.workArea)),
     minWidth: 800,
     minHeight: 600,
-    icon: iconPath,
+    icon,
     titleBarStyle: 'hiddenInset',
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.mjs'),
@@ -212,7 +198,7 @@ function createWindow() {
     mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL || 'http://localhost:5173')
     if (process.env.ONEAPP_OPEN_DEVTOOLS === '1') mainWindow.webContents.openDevTools()
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(rendererPath)
   }
 
   scheduleLaunchUpdateCheck(mainWindow)
@@ -314,7 +300,9 @@ handle('get-store', () => {
 })
 handle('set-store', (event, data) => {
   if (data.workDir && !fileAccess.canAccess(data.workDir,{directory:true})) throw new Error('请先选择工作目录')
-  Object.entries(data).forEach(([key, value]) => { if (JSON.stringify(store.get(key)) !== JSON.stringify(value)) store.set(key, value) })
+  const current = store.store
+  const changes = Object.entries(data).filter(([key, value]) => JSON.stringify(current[key]) !== JSON.stringify(value))
+  if (changes.length) store.set(Object.fromEntries(changes))
   return { success:true }
 }, validateSettingsPatch)
 handle('open-external', async (event, url) => { await shell.openExternal(httpsURL(url)); return { success:true } }, value => !!httpsURL(value))

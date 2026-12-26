@@ -16,6 +16,7 @@ async function set(label, text) {
   await nextTick()
 }
 const durationValues = () => [...byLabel('加减时长').querySelectorAll('input')].map(field => field.value)
+const zeroDuration = ['0', '0', '0', '0', '0', '0']
 async function paste(label, text) {
   const event = new Event('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } })
@@ -45,8 +46,26 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('跟随当前时间，复制完整日期，用作起点后冻结并可撤销', async () => {
+it('首次打开六项均填 0，无默认快捷时长，结果跟随起点', async () => {
   const panel = byLabel('时间加减')
+  expect(durationValues()).toEqual(zeroDuration)
+  expect(button(panel, '清零').disabled).toBe(true)
+  expect(panel.querySelector('.presets [aria-pressed=true]')).toBeNull()
+  await vi.advanceTimersByTimeAsync(1000)
+  await click(button(panel, '复制日期时间'))
+  expect(writeText).toHaveBeenCalledWith('2026-12-30 10:00:01')
+  await set('日', '2')
+  await set('日', '0')
+  expect(button(panel, '清零').disabled).toBe(true)
+  await click(button(panel, '减'))
+  expect(panel.querySelector('.result-tag').textContent).toBe('与起点相同')
+})
+
+it('选择 2天23小时 后跟随当前时间，复制完整日期，用作起点后冻结并可撤销', async () => {
+  const panel = byLabel('时间加减')
+  await click(button(panel, '2天23小时'))
+  expect(durationValues()).toEqual(['0', '0', '2', '23', '0', '0'])
+  expect(button(panel, '2天23小时').getAttribute('aria-pressed')).toBe('true')
   expect(panel.textContent).toContain('2027-01-02')
   expect(panel.textContent).toContain('09:00:00')
   await vi.advanceTimersByTimeAsync(1000)
@@ -63,7 +82,6 @@ it('跟随当前时间，复制完整日期，用作起点后冻结并可撤销'
 it('固定日期、减法和键盘选择，不同子工具间保留草稿', async () => {
   const panel = byLabel('时间加减')
   await set('起始时间', '2024-03-01 00:00:00')
-  await click(button(panel, '清零'))
   await set('秒', '1')
   button(panel, '加').dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }))
   await nextTick()
@@ -87,14 +105,13 @@ it('按年月日时分秒独立输入，月末推算、清零和快捷时长都�
   const panel = byLabel('时间加减')
   const labels = ['年', '月', '日', '时', '分', '秒']
   expect([...byLabel('加减时长').querySelectorAll('input')].map(el => el.getAttribute('aria-label'))).toEqual(labels)
-  expect(durationValues()).toEqual(['', '', '2', '23', '', ''])
   await set('起始时间', '2023-01-31 08:00:00')
   for (const [i, label] of labels.entries()) await set(label, String(i + 1))
   expect(durationValues()).toEqual(['1', '2', '3', '4', '5', '6'])
   await click(button(panel, '复制日期时间'))
   expect(writeText).toHaveBeenLastCalledWith('2024-04-03 12:05:06')
   await click(button(panel, '清零'))
-  expect(durationValues()).toEqual(['', '', '', '', '', ''])
+  expect(durationValues()).toEqual(zeroDuration)
   expect(button(panel, '清零').disabled).toBe(true)
   expect(panel.textContent).toContain('2023-01-31')
   await click(button(panel, '撤销'))
@@ -102,13 +119,13 @@ it('按年月日时分秒独立输入，月末推算、清零和快捷时长都�
   await click(button(panel, '1个月'))
   expect(button(panel, '1个月').getAttribute('aria-pressed')).toBe('true')
   expect(panel.textContent).toContain('2023-02-28')
-  expect(durationValues()).toEqual(['', '1', '', '', '', ''])
+  expect(durationValues()).toEqual(['0', '1', '0', '0', '0', '0'])
   await set('年', '1')
   expect(button(panel, '1个月').getAttribute('aria-pressed')).toBe('false')
   expect(panel.textContent).toContain('2024-02-29')
   expect(button(panel, '撤销')).toBeUndefined()
   await click(button(panel, '1小时'))
-  expect(durationValues()).toEqual(['', '', '', '1', '', ''])
+  expect(durationValues()).toEqual(['0', '0', '0', '1', '0', '0'])
 })
 
 it('重复点击相同快捷时长仍可撤销，错误输入不选中预设或显示旧结果', async () => {
@@ -116,7 +133,7 @@ it('重复点击相同快捷时长仍可撤销，错误输入不选中预设或�
   await click(button(panel, '1天'))
   await click(button(panel, '1天'))
   await click(button(panel, '撤销'))
-  expect(durationValues()).toEqual(['', '', '2', '23', '', ''])
+  expect(durationValues()).toEqual(zeroDuration)
   await set('时', '-23')
   expect(panel.querySelector('.presets [aria-pressed=true]')).toBeNull()
   expect(panel.querySelector('[role=alert]')).toBeTruthy()
@@ -129,13 +146,13 @@ it('粘贴组合时长可整组撤销，纯数字和错误表达式交给所在�
   expect(await paste('时', '90')).toBe(false)
   expect(await paste('时', '1月--2天')).toBe(false)
   expect(await paste('时', '当前时间-1年2个月')).toBe(true)
-  expect(durationValues()).toEqual(['1', '2', '', '', '', ''])
+  expect(durationValues()).toEqual(['1', '2', '0', '0', '0', '0'])
   expect(find('.follow input').checked).toBe(true)
   expect(panel.textContent).toContain('2025-10-30')
   await click(button(panel, '撤销'))
   expect(find('.follow input').checked).toBe(false)
   expect(button(panel, '加').getAttribute('aria-checked')).toBe('true')
-  expect(durationValues()).toEqual(['', '', '2', '23', '', ''])
+  expect(durationValues()).toEqual(zeroDuration)
   expect(await paste('年', '-1mo')).toBe(true)
   expect(panel.textContent).toContain('2024-02-29')
 })
@@ -145,7 +162,6 @@ it('搜索命令按当前时间计算，替换可撤销，错误表达式不触�
     expect(timeSearchCommand(input)).toBeNull()
   }
   await set('起始时间', '2024-01-01 00:00:00')
-  await click(button(byLabel('时间加减'), '清零'))
   await set('分', '5')
   tab.value.applySearch(timeSearchCommand('- 1h 30m'))
   await nextTick()
@@ -158,7 +174,7 @@ it('搜索命令按当前时间计算，替换可撤销，错误表达式不触�
   expect(panel.textContent).toContain('01:00:00')
   tab.value.applySearch(timeSearchCommand('+2年2个月'))
   await nextTick()
-  expect(durationValues()).toEqual(['2', '2', '', '', '', ''])
+  expect(durationValues()).toEqual(['2', '2', '0', '0', '0', '0'])
   expect(panel.textContent).toContain('2029-02-28')
 })
 

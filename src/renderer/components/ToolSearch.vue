@@ -1,6 +1,6 @@
 <template>
   <AppDialog :open="isOpen" title="搜索工具" width="600px" initial-focus="input" dismiss-on-backdrop @close="isOpen = false">
-    <template #lead><div class="search-field"><Search :size="20" /><input ref="input" v-model="query" placeholder="搜索工具、操作，或输入 +2天23小时" aria-label="工具关键词" @keydown="onKeydown" /></div></template>
+    <template #lead><div class="search-field"><Search :size="20" /><input ref="input" v-model="query" placeholder="搜索工具、操作，或输入 +1天" aria-label="工具关键词" @keydown="onKeydown" /></div></template>
     <div ref="resultsRef" class="search-results">
       <p class="search-caption">{{ query ? '搜索结果' : '全部工具' }}</p>
       <button v-for="(item, i) in results" :key="item.id" :title="item.url" :class="['search-result', { selected: i === index }]" @click="select(item)" @focus="index = i">

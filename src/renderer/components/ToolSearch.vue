@@ -1,9 +1,9 @@
 <template>
   <AppDialog :open="isOpen" title="搜索工具" width="600px" initial-focus="input" dismiss-on-backdrop @close="isOpen = false">
-    <template #lead><div class="search-field"><Search :size="20" /><input ref="input" v-model="query" placeholder="搜索工具、操作，或输入 +1天" aria-label="工具关键词" @keydown="onKeydown" /></div></template>
-    <div ref="resultsRef" class="search-results">
-      <p class="search-caption">{{ query ? '搜索结果' : '全部工具' }}</p>
-      <button v-for="(item, i) in results" :key="item.id" :title="item.url" :class="['search-result', { selected: i === index }]" @click="select(item)" @focus="index = i">
+    <template #lead><div class="search-field"><Search :size="20" /><input ref="input" v-model="query" placeholder="搜索工具、操作，或输入 +1天" aria-label="工具关键词" role="combobox" aria-autocomplete="list" aria-controls="tool-options" :aria-expanded="isOpen" :aria-activedescendant="results[index] ? 'tool-option-' + index : undefined" @keydown="onKeydown" /></div></template>
+    <div ref="resultsRef" class="search-results" role="listbox" id="tool-options" aria-label="匹配的工具与网址">
+      <p class="search-caption" aria-live="polite">{{ query ? '搜索结果' : '全部工具' }} · {{ results.length }}</p>
+      <button v-for="(item, i) in results" :key="item.id" :title="item.url" role="option" :aria-selected="i === index" :id="'tool-option-' + i" :class="['search-result', { selected: i === index }]" @click="select(item)" @focus="index = i">
         <component :is="item.icon" :size="18" /><span>{{ item.label }}</span><small>{{ item.groupLabel }}</small><ArrowUpRight :size="15" />
       </button>
       <p v-if="!results.length" class="search-empty">没有匹配的工具或网址</p>
@@ -14,7 +14,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { Search, ArrowUpRight, Globe2 } from 'lucide-vue-next'
-import { searchLinks } from '../../shared/portal.js'
+import { displayUrl, searchLinks } from '../../shared/portal.js'
 import AppDialog from './AppDialog.vue'
 import { searchTools, SEARCH_ENTRIES } from '../utils/navigation.js'
 import { timeSearchCommand } from '../utils/timeArithmetic.js'
@@ -28,7 +28,7 @@ const results = computed(() => {
     if (!props.directory || !query.value.trim()) return tools
     const websites = searchLinks(props.directory, query.value).map(link => ({
       id: 'portal/link/' + link.id, linkId: link.id, icon: Globe2,
-      label: link.name, url: link.url,
+      label: link.name, url: displayUrl(link.url),
       groupLabel: (link.parent?.name || '网站') + ' · ' + (link.url.startsWith('http:') ? 'HTTP ' : '') + new URL(link.url).host
     }))
     return [...tools, ...websites]

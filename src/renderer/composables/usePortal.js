@@ -1,5 +1,5 @@
 import { computed, nextTick, ref } from 'vue'
-import { BACKUP_LIMIT, listLinks, normalizePortal, removeLink } from '../../shared/portal.js'
+import { BACKUP_LIMIT, listLinks, mergePortal, sharePortal, normalizePortal, removeLink } from '../../shared/portal.js'
 import { publishToolStatus } from '../utils/toolStatus.js'
 
 const filters = [{ name: 'OneApp 网址导航', extensions: ['json'] }]
@@ -119,22 +119,28 @@ export function usePortal(props, emit) {
       error.value = e instanceof SyntaxError ? '无法解析 JSON，原有网址已保留' : e.message
     } finally { busy.value = false }
   }
-  async function restore() {
-    if (await persist(() => backup.value, '已导入网址导航')) {
+  async function restore(merge = false) {
+    if (await persist(dir => merge ? mergePortal(dir, backup.value) : backup.value, '已导入网址导航')) {
       query.value = group.value = ''
       close()
     }
   }
-  async function exportBackup() {
+  async function exportBackup(selected) {
+    const sharing = !!selected
     if (busy.value) return
     busy.value = true
     error.value = ''
     try {
-      const result = await api.showSaveDialog({ title: '导出网址导航', defaultPath: 'OneApp-网址导航.json', filters })
+      const data = sharing ? sharePortal(props.directory, selected) : props.directory
+      const result = await api.showSaveDialog({
+        title: sharing ? '导出选中网址' : '完整备份',
+        defaultPath: sharing ? 'OneApp-分享网址.json' : 'OneApp-网址导航.json', filters
+      })
       if (result.canceled) return
-      const write = await api.writeFile(result.filePath, JSON.stringify(props.directory))
+      const write = await api.writeFile(result.filePath, JSON.stringify(data))
       if (!write.success) throw new Error()
-      publishToolStatus('已导出网址导航', 'success')
+      show('')
+      publishToolStatus(sharing ? '已导出 ' + data.sites.length + ' 个网址' : '已导出完整备份', 'success')
     } catch { error.value = '无法导出网址，请检查目标目录后重试' }
     finally { busy.value = false }
   }

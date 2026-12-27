@@ -17,9 +17,9 @@
       </button>
       <p v-if="!entries.length">{{ parentId && dialog === 'children' ? '还没有二级菜单' : '点击网站旁的星标即可加入常用。' }}</p>
       <div v-for="(link, i) in entries" :key="link.id" class="entry">
-        <button class="visit" :title="link.url" @click="emit('visit',link.id)">
+        <button class="visit" :title="displayUrl(link.url)" @click="emit('visit',link.id)">
           <SiteMark :link="link" />
-          <span><strong>{{ link.name }}</strong><small>{{ link.parent?.name }} {{ link.url }}</small></span>
+          <span><strong>{{ link.name }}</strong><small>{{ link.parent?.name }} {{ displayUrl(link.url) }}</small></span>
         </button>
         <button :aria-label="'上移 ' + link.name" title="上移" :disabled="busy || i === 0" @click="move(i,-1)"><ArrowUp :size="15" /></button>
         <button :aria-label="'下移 ' + link.name" title="下移" :disabled="busy || i === entries.length-1" @click="move(i,1)"><ArrowDown :size="15" /></button>
@@ -34,10 +34,32 @@
     <template v-else-if="dialog === 'delete' && original">
       <p>确认删除「{{ original.name }}」？<template v-if="original.children?.length">所属的 {{ original.children.length }} 个二级菜单也会删除。</template></p>
     </template>
+    <template v-else-if="dialog === 'export'">
+      <div class="export-modes">
+        <button :aria-pressed="!full" @click="full = false"><Share2 :size="15" />选择分享</button>
+        <button :aria-pressed="full" @click="full = true"><Archive :size="15" />完整备份</button>
+      </div>
+      <template v-if="!full">
+        <p class="hint">仅导出勾选的名称和下方展示的网址，移除查询参数和片段。分享前请检查域名、路径和名称。</p>
+        <input type="search" class="filter portal-focus" data-dialog-focus v-model="filter" aria-label="筛选分享网址" placeholder="搜索网站或二级菜单" />
+        <div class="choices">
+          <label v-for="link in choices" :key="link.id" class="choice">
+            <input type="checkbox" v-model="selected" :value="link.id" />
+            <span><strong>{{ link.name }}</strong> <small v-if="link.parent">来自 {{ link.parent.name }}</small>
+              <code>{{ displayUrl(link.url) }}</code></span>
+          </label>
+          <p v-if="!choices.length" class="hint">没有匹配的网址</p>
+        </div>
+      </template>
+      <template v-else>
+        <p>备份全部 {{ sites.length }} 个网站、二级菜单、简介和常用设置。</p>
+        <p class="hint">完整网址可能包含私人信息或访问参数。备份文件为明文 JSON，请妥善保管。</p>
+      </template>
+    </template>
     <template v-else-if="dialog === 'import'">
       <p>将导入 <strong>{{ backup.sites.length }} 个网站、{{ childCount }} 个二级菜单</strong> 和 {{ backup.favorites.length }} 个常用入口。</p>
       <div class="preview">{{ backup.sites.slice(0,6).map(site => site.name).join('、') }}{{ backup.sites.length > 6 ? '…' : '' }}</div>
-      <p>确认后会替换当前的 {{ sites.length }} 个网站及其菜单和常用设置。需要保留原目录时，请先导出备份。</p>
+      <p>合并会保留本地内容，并按同级网址去重。替换会移除当前的 {{ sites.length }} 个网站及其菜单和常用设置。</p>
     </template>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template #footer>
@@ -50,9 +72,15 @@
         <button data-dialog-focus class="portal-focus" :disabled="busy" @click="show(previous)">取消</button>
         <button class="confirm-delete" :disabled="busy" @click="deleteLink">确认删除</button>
       </template>
+      <template v-else-if="dialog === 'export'">
+        <button :disabled="busy" @click="close">取消</button>
+        <button v-if="full" class="primary" :disabled="busy" @click="exportBackup()">保存完整备份</button>
+        <button v-else class="primary" :disabled="busy || !selected.size" @click="exportBackup(selected)">导出选中网址（{{ selected.size }}）</button>
+      </template>
       <template v-else-if="dialog === 'import'">
         <button data-dialog-focus :disabled="busy" @click="close">取消</button>
-        <button class="primary" :disabled="busy" @click="restore">确认替换并导入</button>
+        <button class="delete-import" :disabled="busy" @click="restore(false)">确认替换并导入</button>
+        <button class="primary" :disabled="busy" @click="restore(true)">合并导入</button>
       </template>
       <template v-else>
         <button @click="close" class="portal-focus" data-dialog-focus>完成</button>
@@ -62,7 +90,9 @@
   </AppDialog>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Archive, Share2 } from 'lucide-vue-next'
+import { displayUrl, searchLinks } from '../../shared/portal.js'
 import { ArrowDown, ArrowUp, ArrowUpRight, Pencil, Plus, Star, Trash2 } from 'lucide-vue-next'
 import AppDialog from './AppDialog.vue'
 import SiteMark from './SiteMark.vue'
@@ -70,7 +100,14 @@ import SiteMark from './SiteMark.vue'
 const { state } = defineProps({ state: { type: Object, required: true } })
 const emit = defineEmits(['visit'])
 const { busy, dialog, draft, parentId, selectedId, groups, sites, current, favorites, backup, error,
-  isPinned, show, close, edit, move, pin, saveLink, deleteLink, requestDelete, cancelEdit, restore } = state
+  isPinned, show, close, edit, move, pin, saveLink, deleteLink, requestDelete, cancelEdit, restore, exportBackup } = state
+const full = ref(false), filter = ref(''), selected = ref(new Set())
+const choices = computed(() => searchLinks({ sites: sites.value }, filter.value))
+watch(dialog, () => {
+  full.value = false
+  filter.value = ''
+  selected.value = new Set()
+})
 let previous = ''
 function confirmDelete(link) {
   previous = dialog.value
@@ -81,11 +118,24 @@ const entries = computed(() => dialog.value === 'favorites' ? favorites.value : 
 const original = computed(() => (current.value?.children || sites.value).find(x => x.id === selectedId.value))
 const childCount = computed(() => backup.value.sites.reduce((n, site) => n + site.children.length, 0))
 const title = computed(() => {
+  if (dialog.value === 'export') return '导出网址'
   if (editing.value) return (selectedId.value ? '编辑' : '添加') + (parentId.value ? '二级菜单 · ' + current.value.name : '网站')
   return { children: current.value?.name + ' · 二级菜单', favorites: '整理常用', import: '导入网址导航', delete: parentId.value ? '删除二级菜单' : '删除网站' }[dialog.value] || '网址导航'
 })
 </script>
 <style scoped>
+.export-modes { display: flex; gap: 4px; padding: 4px; background: var(--surface-subtle); border-radius: 10px; margin-bottom: 14px; }
+.export-modes button { flex: 1; background: transparent; border-color: transparent; color: var(--text-muted); }
+.export-modes [aria-pressed=true] { color: var(--accent); background: var(--surface); border-color: var(--border-color); }
+.filter { width: 100%; padding: 9px 12px; margin: 12px 0 4px; }
+.hint, .choice small, .choice code { color: var(--text-muted); font-size: 12px; }
+.choices { max-height: min(33vh, 320px); overflow: auto; }
+.choice { display: flex; align-items: center; gap: 12px; padding: 10px; cursor: pointer; border-bottom: 1px solid var(--border-subtle); }
+.choice:hover, .choice:has(:checked) { background: var(--accent-soft); }
+.choice input { flex: none; accent-color: var(--accent); width: 16px; height: 16px; }
+.choice span { min-width: 0; overflow-wrap: anywhere; }
+.choice code { display: block; margin-top: 4px; }
+.delete-import { color: var(--error); }
 .edit-link, .edit-link label { display: grid; gap: 8px; }
 .edit-link { gap: 16px; }
 .edit-link :is(label, input) { font: 14px var(--font-ui); min-width: 0; }

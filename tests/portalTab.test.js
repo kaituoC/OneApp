@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import PortalTab from '../src/renderer/components/PortalTab.vue'
-import { createPortal } from '../electron/portal.js'
+import { fixture } from './portalFixture.js'
 
 let app, directory, visit, api
 const select = selector => document.querySelector(selector)
@@ -23,13 +23,13 @@ beforeAll(() => {
   }
 })
 beforeEach(async () => {
-  const service = createPortal(new Map(), vi.fn())
+  const service = fixture().api
   api = window.electronAPI = {
-    portal: { save: vi.fn(async data => service.save(data)) },
+    portal: { save: vi.fn(async data => JSON.parse(JSON.stringify(data))) },
     showOpenDialog: vi.fn(async () => ({ filePaths: ['/chosen.json'] })), readFile: vi.fn(),
     showSaveDialog: vi.fn(async () => ({ filePath: '/chosen.json' })), writeFile: vi.fn(async () => ({ success: true }))
   }
-  directory = ref(service.read())
+  directory = ref(await service.read())
   visit = vi.fn()
   const host = document.createElement('div')
   document.body.append(host)
@@ -190,4 +190,54 @@ it('合并导入保留本地内容，重复导入不产生重复项', async () =
     expect(directory.value.sites).toHaveLength(before + 1)
     expect(directory.value.favorites.at(-1)).toBe(directory.value.sites.at(-1).id)
   }
+})
+
+const snapshot = { id:'history-id', time:1700000000000, reason:'save', sites:1, names:['示例站点'], children:2, favorites:1 }
+const info = { state:'ready', folder:'/sample', limit:30, items:[snapshot] }
+const empty = { version:1, sites:[], favorites:[] }
+it('主文件丢失时仍可查看历史，取消不写入，确认恢复时只传版本 ID', async () => {
+  directory.value = null
+  api.portal.storage = vi.fn().mockResolvedValue({ ...info, state:'missing' })
+  api.portal.restore = vi.fn().mockResolvedValue(empty)
+  await flush()
+  await click(label('备份与恢复'))
+  expect(select('dialog[open]').textContent).toContain('未找到网址文件')
+  await click(button('预览恢复'))
+  expect(select('dialog[open]').textContent).toContain('示例站点')
+  await click(button('取消'))
+  expect(api.portal.restore).not.toHaveBeenCalled()
+  await click(button('预览恢复'))
+  await click(button('确认恢复'))
+  expect(api.portal.restore).toHaveBeenCalledWith(snapshot.id)
+  expect(directory.value).toEqual(empty)
+  expect(select('dialog[open]')).toBeNull()
+})
+
+it('切换前展示同名文件、同步提示和目标摘要，确认后更新导航并清空搜索', async () => {
+  api.portal.storage = vi.fn().mockResolvedValue(info)
+  api.portal.chooseFolder = vi.fn().mockResolvedValue({ ...snapshot, token:'choice', mode:'existing', folder:'/sample-sync' })
+  api.portal.switchFolder = vi.fn().mockResolvedValue(empty)
+  const search = label('搜索网站和二级菜单')
+  await fill(search, 'abc')
+  await click(label('备份与恢复'))
+  await click(button('更改位置'))
+  expect(api.portal.chooseFolder).toHaveBeenCalledWith(false)
+  expect(select('dialog[open]').textContent).toContain('同名文件')
+  expect(select('dialog[open]').textContent).toContain('明文')
+  expect(api.portal.switchFolder).not.toHaveBeenCalled()
+  await click(button('确认切换'))
+  expect(api.portal.switchFolder).toHaveBeenCalledWith('choice')
+  expect(directory.value).toEqual(empty)
+  expect(search.value).toBe('')
+})
+
+it('同步冲突后原界面可用，重新读取磁盘后更新显示，错误不回显异常路径', async () => {
+  api.portal.storage = vi.fn().mockResolvedValue({ ...info, state:'changed' })
+  api.portal.read = vi.fn().mockRejectedValueOnce(Error('private path')).mockResolvedValueOnce(empty)
+  await click(label('备份与恢复'))
+  await click(button('重新读取'))
+  expect(select('dialog[open] [role=alert]').textContent).not.toContain('private path')
+  expect(directory.value.sites.length).toBeGreaterThan(0)
+  await click(button('重新读取'))
+  expect(directory.value).toEqual(empty)
 })

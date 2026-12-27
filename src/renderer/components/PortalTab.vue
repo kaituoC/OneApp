@@ -15,6 +15,7 @@
       </button>
       <button aria-label="导入网址" title="导入网址 (JSON)" :disabled="busy || !directory" @click="chooseBackup"><Import :size="16" /><span>导入</span></button>
       <button aria-label="导出网址" title="导出网址 (JSON)" :disabled="busy || !directory" @click="show('export')"><Download :size="16" /><span>导出</span></button>
+      <button aria-label="备份与恢复" title="备份与恢复 · 存储位置" :disabled="busy" @click="storageOpen = true"><History :size="16" /><span>备份与恢复</span></button>
       <button class="primary" :disabled="busy || !directory" @click="edit()"><Plus :size="17" />添加网站</button>
     </div>
     <div v-if="loadError || (error && !dialog)" class="feedback" role="alert">
@@ -82,6 +83,7 @@
         </article>
       </div>
     </div>
+    <PortalStorageDialog v-if="storageOpen" @close="storageOpen = false" @saved="applyDirectory" />
     <PortalDialog v-if="directory" :state="state" @visit="emit('visit', $event)" />
   </section>
 </template>
@@ -89,10 +91,11 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import {
-  Compass, Search, Star, SlidersHorizontal, Import, Download, Plus, House, X,
+  Compass, Search, Star, History, SlidersHorizontal, Import, Download, Plus, House, X,
   List, LayoutGrid, Pencil, ChevronDown
 } from 'lucide-vue-next'
 import SiteMark from './SiteMark.vue'
+import PortalStorageDialog from './PortalStorageDialog.vue'
 import PortalDialog from './PortalDialog.vue'
 import { displayUrl, searchLinks } from '../../shared/portal.js'
 import { usePortal } from '../composables/usePortal.js'
@@ -102,6 +105,11 @@ const emit = defineEmits(['saved','visit','retry','update:startOnPortal'])
 const state = usePortal(props, emit)
 const { busy, error, dialog, query, group, sites, groups, favorites, isPinned, show, openChildren, edit, pin, chooseBackup } = state
 const compact = ref(false), search = ref(null), scroller = ref(null)
+const storageOpen = ref(false)
+function applyDirectory(directory) {
+  query.value = group.value = error.value = ''
+  emit('saved', directory)
+}
 const counts = computed(() => {
   const counts = new Map()
   for (const site of sites.value) counts.set(site.group, (counts.get(site.group) || 0) + 1)

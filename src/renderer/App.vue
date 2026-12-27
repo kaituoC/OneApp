@@ -25,7 +25,7 @@
       <main class="content-area">
         <PortalTab v-if="visited.has('portal')" v-show="activeTab === 'portal'" :active="activeTab === 'portal'"
           :directory="directory" :load-error="portalError" :start-on-portal="startOnPortal"
-          @retry="loadPortal" @saved="directory = $event" @visit="visit" @update:start-on-portal="setPortalStart" />
+          @retry="loadPortal" @saved="onPortalSaved" @visit="visit" @update:start-on-portal="setPortalStart" />
         <EditorTab
           ref="editorTabRef"
           v-show="activeTab === 'editor'"
@@ -139,14 +139,21 @@ const {
   nativeDark, effectiveTheme, startupTool, setStartupTool, startOnPortal, setPortalStart, loadPreferences
 } = usePreferences(windowApi)
 const directory = ref(null), portalError = ref('')
+function onPortalSaved(value) {
+  directory.value = value
+  portalError.value = ''
+}
 async function loadPortal() {
   portalError.value = ''
   try { directory.value = await windowApi.portal.read() }
-  catch { portalError.value = '无法读取本地网址。请重试，原有数据已保留。' }
+  catch { portalError.value = '无法读取网址。请重试，或打开「备份与恢复」查看本机版本。' }
 }
 async function visit(id) {
   try { await windowApi.portal.open(id) }
-  catch { publishToolStatus('打开网站失败，请检查网址和默认浏览器。', 'error') }
+  catch (error) {
+    publishToolStatus(error.message?.includes('网址文件已变化')
+      ? '网址文件已变化，请在「备份与恢复」中重新读取。' : '打开网站失败，请检查网址和默认浏览器。', 'error')
+  }
 }
 const editorTabRef = ref(null), previousTool = ref('editor'), closeState = ref('idle')
 let settingsFocus = null

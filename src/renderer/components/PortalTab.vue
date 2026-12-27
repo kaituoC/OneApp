@@ -2,13 +2,22 @@
   <section class="portal" aria-label="网址导航" @keydown.esc="escapeSearch">
     <div class="portal-bar">
       <h1><Compass :size="21" />网址导航</h1>
-      <label class="find">
-        <Search :size="17" />
-        <input ref="search" v-model="query" aria-label="搜索网站和二级菜单" placeholder="搜索网站、域名或二级菜单"
-          @keydown.enter.prevent="openFirst" @keydown.down.prevent="focusResult($event, 1)" @keydown.up.prevent="focusResult($event, -1)" />
+      <div class="find" role="search" aria-label="导航搜索">
+        <div class="engine" :class="{ web: !isLocal }">
+          <Search v-if="isLocal" :size="15" /><Globe v-else :size="15" />
+          <select v-model="engine" aria-label="搜索引擎" title="选择搜索引擎" @change="search.focus()">
+            <option v-for="(name, key) in engines" :key="key" :value="key">{{ name }}</option>
+          </select>
+          <ChevronDown :size="14" />
+        </div>
+        <input ref="search" v-model="query" autocomplete="off" spellcheck="false"
+          :aria-label="isLocal ? '搜索网站和二级菜单' : '网页搜索关键词'" :placeholder="isLocal ? '搜索网站、域名或二级菜单' : webLabel"
+          @keydown.enter="submitSearch" @keydown.down="focusResult($event, 1)" @keydown.up="focusResult($event, -1)" />
         <button v-if="query" class="bare" aria-label="清空搜索" @click="query = ''; search.focus()"><X :size="16" /></button>
-        <kbd v-else>/</kbd>
-      </label>
+        <kbd v-else-if="isLocal">/</kbd>
+        <button v-if="!isLocal" class="primary web-submit" :disabled="!keyword || searching"
+          :aria-label="webLabel" :title="webLabel + ' (Enter)'" @click="submitSearch">搜索<ArrowUpRight :size="14" /></button>
+      </div>
       <button class="bare" :class="{ lit: startOnPortal }" :title="startOnPortal ? '取消导航启动页' : '设为启动页'"
         :aria-pressed="startOnPortal" aria-label="设为启动页" @click="emit('update:startOnPortal', !startOnPortal)">
         <House :size="17" /><span>{{ startOnPortal ? '已设为启动页' : '设为启动页' }}</span>
@@ -24,7 +33,7 @@
       <button v-else class="bare" aria-label="关闭提示" @click="error = ''"><X :size="16" /></button>
     </div>
     <div v-if="directory" ref="scroller" class="directory">
-      <section v-if="favorites.length && !query.trim()" class="favorites" aria-label="常用直达">
+      <section v-if="favorites.length && !localQuery" class="favorites" aria-label="常用直达">
         <header><h2><Star :size="16" fill="currentColor" />常用直达</h2>
           <button class="bare" :disabled="busy" @click="show('favorites')"><Pencil :size="14" />编辑常用</button>
         </header>
@@ -35,33 +44,33 @@
         </div>
       </section>
       <div class="filters">
-        <nav v-if="!query.trim()" aria-label="网站分类">
+        <nav v-if="!localQuery" aria-label="网站分类">
           <button v-for="key in ['', ...groups]" :key="key" :aria-pressed="group === key" @click="group = key">
             {{ key || '全部网站' }} <span>{{ key ? counts.get(key) : sites.length }}</span>
           </button>
         </nav>
         <h2 v-else>搜索结果 <small>{{ matches.length }}</small></h2>
-        <div class="layouts" v-if="!query.trim()">
+        <div class="layouts" v-if="!localQuery">
           <button aria-label="卡片视图" title="卡片视图" :aria-pressed="!compact" @click="compact = false"><LayoutGrid :size="16" /></button>
           <button aria-label="列表视图" title="列表视图" :aria-pressed="compact" @click="compact = true"><List :size="17" /></button>
         </div>
       </div>
       <div v-if="!matches.length" class="empty">
         <Compass :size="40" />
-        <h2>{{ query.trim() ? '没有匹配的网址' : '还没有网站' }}</h2>
-        <button v-if="query.trim()" @click="query = ''">清空搜索</button>
+        <h2>{{ localQuery ? '没有匹配的网址' : '还没有网站' }}</h2>
+        <button v-if="localQuery" @click="query = ''">清空搜索</button>
         <button v-else class="primary" @click="edit()"><Plus :size="16" />添加第一个网站</button>
       </div>
-      <div v-else class="sites" :class="{ compact: compact || query.trim() }">
+      <div v-else class="sites" :class="{ compact: compact || localQuery }">
         <article v-for="link in matches" :key="link.id" class="site">
-          <button class="launch" @keydown.down.prevent="focusResult($event, 1)" @keydown.up.prevent="focusResult($event, -1)" :title="tooltip(link)" @click="emit('visit',link.id)">
+          <button class="launch" @keydown.down="focusResult($event, 1)" @keydown.up="focusResult($event, -1)" :title="tooltip(link)" @click="emit('visit',link.id)">
             <SiteMark :link="link" />
             <span class="identity">
               <strong>{{ link.name }}</strong>
               <small><b v-if="link.url.startsWith('http:')">HTTP </b>{{ link.parent ? link.parent.name + ' · ' : '' }}{{ host(link) }}</small>
             </span>
           </button>
-          <div v-if="!link.parent && !query.trim()" class="children">
+          <div v-if="!link.parent && !localQuery" class="children">
             <button v-for="child in link.children.slice(0, 2)" :key="child.id" class="child" :title="tooltip(child)"
               :aria-label="link.name + ' · ' + child.name"
               @click="emit('visit', child.id)">{{ child.name }}</button>
@@ -94,7 +103,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import {
-  Compass, Search, Star, History, Trash2, Import, Download, Plus, House, X,
+  Compass, Search, Globe, ArrowUpRight, Star, History, Trash2, Import, Download, Plus, House, X,
   List, LayoutGrid, Pencil, ChevronDown
 } from 'lucide-vue-next'
 import SiteMark from './SiteMark.vue'
@@ -102,6 +111,7 @@ import PortalStorageDialog from './PortalStorageDialog.vue'
 import PortalDialog from './PortalDialog.vue'
 import { displayUrl, searchLinks } from '../../shared/portal.js'
 import { usePortal } from '../composables/usePortal.js'
+import { publishToolStatus } from '../utils/toolStatus.js'
 
 const props = defineProps({ active: Boolean, directory: Object, loadError: String, startOnPortal: Boolean })
 const emit = defineEmits(['saved','visit','retry','update:startOnPortal'])
@@ -109,6 +119,12 @@ const state = usePortal(props, emit)
 const { busy, error, dialog, query, group, sites, groups, favorites, isPinned, show, openChildren, edit, requestDelete, pin, chooseBackup } = state
 const compact = ref(false), search = ref(null), scroller = ref(null)
 const storageOpen = ref(false)
+const engines = { local: '本地', google: 'Google', bing: '必应' }
+const engine = ref('local'), searching = ref(false)
+const isLocal = computed(() => engine.value === 'local')
+const keyword = computed(() => query.value.trim())
+const localQuery = computed(() => isLocal.value ? keyword.value : '')
+const webLabel = computed(() => engine.value === 'google' ? '使用 Google 搜索' : '使用必应搜索')
 function applyDirectory(directory) {
   query.value = group.value = error.value = ''
   emit('saved', directory)
@@ -120,16 +136,30 @@ const counts = computed(() => {
 })
 const matches = computed(() => {
   if (!props.directory) return []
-  if (query.value.trim()) return searchLinks(props.directory, query.value)
+  if (localQuery.value) return searchLinks(props.directory, localQuery.value)
   return group.value ? sites.value.filter(s => s.group === group.value) : sites.value
 })
 const host = link => new URL(link.url).host.replace(/^www\./, '')
 const tooltip = link => [link.name, link.description, displayUrl(link.url)].filter(Boolean).join('\n')
-function openFirst(event) {
-  if (!event.isComposing && query.value.trim() && matches.value.length) emit('visit', matches.value[0].id)
+async function submitSearch(event) {
+  if (event.isComposing || event.repeat || !keyword.value) return
+  event.preventDefault()
+  if (isLocal.value) {
+    if (matches.value.length) emit('visit', matches.value[0].id)
+    return
+  }
+  if (searching.value) return
+  searching.value = true
+  try {
+    const result = await window.electronAPI.portal.search(engine.value, keyword.value)
+    if (!result.success) publishToolStatus(result.error, 'error')
+  } catch {
+    publishToolStatus('网页搜索失败，请稍后重试', 'error')
+  } finally { searching.value = false }
 }
 function focusResult(event, step) {
-  if (event.isComposing) return
+  if (event.isComposing || (!isLocal.value && event.currentTarget === search.value)) return
+  event.preventDefault()
   const buttons = [...(scroller.value?.querySelectorAll('.launch') || [])]
   const index = buttons.indexOf(event.currentTarget)
   if (!buttons.length) return
@@ -138,7 +168,8 @@ function focusResult(event, step) {
   else buttons[Math.min(index + step, buttons.length - 1)].focus()
 }
 function escapeSearch(event) {
-  if (event.isComposing || dialog.value || event.target.closest('dialog')) return
+  if (event.isComposing || dialog.value || event.target.closest('dialog, select')) return
+  engine.value = 'local'
   query.value = ''
   search.value?.focus()
 }
@@ -146,9 +177,11 @@ function shortcut(event) {
   if (!props.active || event.isComposing || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey ||
     document.querySelector('dialog[open]') || event.target === search.value) return
   event.preventDefault()
+  engine.value = 'local'
   search.value?.focus()
 }
-watch([query, group], () => { if (scroller.value) scroller.value.scrollTop = 0 })
+watch(() => props.active, active => { if (!active) engine.value = 'local' })
+watch([localQuery, group], () => { if (scroller.value) scroller.value.scrollTop = 0 })
 onMounted(() => document.addEventListener('keydown', shortcut))
 onUnmounted(() => document.removeEventListener('keydown', shortcut))
 </script>

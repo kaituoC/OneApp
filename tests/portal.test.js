@@ -40,6 +40,30 @@ it('主进程只打开已保存 ID，并保留主动清空的状态', async () =
   await expect(api.open(child.id)).rejects.toThrow()
   expect(open).toHaveBeenCalledTimes(1)
 })
+it.each(['google', 'bing'])('网页搜索只向 %s 的固定地址传递一个编码后的关键词', async engine => {
+  const { api, open, data } = setup()
+  const text = '中文 C++ &q=一 #? / 100% https://example.org/a'
+  expect(await api.search(engine, '  ' + text + '  ')).toEqual({ success: true })
+  expect(open).toHaveBeenCalledTimes(1)
+  const url = new URL(open.mock.calls[0][0])
+  expect(url.origin + url.pathname).toBe('https://www.' + engine + '.com/search')
+  expect([...url.searchParams]).toEqual([['q', text]])
+  expect(url.hash).toBe('')
+  expect(data.size).toBe(0)
+})
+it('拒绝未知引擎、空查询和过长的编码结果，不暴露浏览器失败详情', async () => {
+  const { api, open } = setup()
+  for (const engine of ['local', 'constructor', 'https://example.org', ['google']]) {
+    await expect(api.search(engine, 'test')).rejects.toThrow()
+  }
+  for (const text of ['  ', null, 123]) await expect(api.search('bing', text)).rejects.toThrow()
+  expect(await api.search('google', '字'.repeat(1000))).toMatchObject({ success: false })
+  expect(open).not.toHaveBeenCalled()
+  open.mockRejectedValueOnce(new Error('browser failed with q=example'))
+  const result = await api.search('google', 'example')
+  expect(result.success).toBe(false)
+  expect(result.error).not.toContain('example')
+})
 it('不完整的导入不覆盖原数据，ID 唯一且常用引用须存在', async () => {
   const { api } = setup()
   const dir = await api.save(await api.read())

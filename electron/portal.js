@@ -1,5 +1,11 @@
 import { createPortalStorage } from './portalStorage.js'
+import { httpsURL } from './workbenchPolicy.js'
 import { listLinks } from '../src/shared/portal.js'
+
+const searchEngines = new Map([
+  ['google', 'https://www.google.com/search'],
+  ['bing', 'https://www.bing.com/search']
+])
 
 // 示例仅使用公开网址。首次保存后，以用户自己的目录（包括空目录）为准。
 function examples() {
@@ -45,5 +51,23 @@ export function createPortal(store, openExternal, userData) {
     await openExternal(link.url)
     return { success: true }
   }
-  return { ...storage, open }
+  async function search(engine, keyword) {
+    const endpoint = searchEngines.get(engine)
+    const text = typeof keyword === 'string' ? keyword.trim() : ''
+    if (!endpoint || !text) throw new Error('无效的网页搜索')
+    const tooLong = { success: false, error: '搜索内容过长，请缩短后重试' }
+    if (text.length > 8192) return tooLong
+    const url = new URL(endpoint)
+    url.searchParams.set('q', text)
+    const target = httpsURL(url.href)
+    if (!target) return tooLong
+    try {
+      await openExternal(target)
+      return { success: true }
+    } catch {
+      // 浏览器的原始错误可能含完整查询地址，不透传给 IPC 或日志。
+      return { success: false, error: '无法打开搜索页，请检查默认浏览器后重试' }
+    }
+  }
+  return { ...storage, open, search }
 }

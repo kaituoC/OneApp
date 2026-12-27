@@ -26,7 +26,7 @@
     <div v-if="directory" ref="scroller" class="directory">
       <section v-if="favorites.length && !query.trim()" class="favorites" aria-label="常用直达">
         <header><h2><Star :size="16" fill="currentColor" />常用直达</h2>
-          <button class="bare" @click="show('favorites')"><SlidersHorizontal :size="14" />整理</button>
+          <button class="bare" :disabled="busy" @click="show('favorites')"><Pencil :size="14" />编辑常用</button>
         </header>
         <div class="rail" tabindex="0" aria-label="常用网址">
           <button v-for="link in favorites" :key="link.id" class="favorite" :title="tooltip(link)" @click="emit('visit',link.id)">
@@ -78,7 +78,10 @@
               :title="isPinned(link.id) ? '取消常用' : '加入常用'" @click="pin(link)">
               <Star :size="15" :fill="isPinned(link.id) ? 'currentColor' : 'none'" />
             </button>
-            <button class="bare" :aria-label="'编辑 ' + link.name" title="编辑" @click="edit(link, link.parent)"><Pencil :size="14" /></button>
+            <button class="bare" :aria-label="'编辑 ' + link.name" :title="link.parent ? '编辑二级菜单' : '编辑网站'"
+              :disabled="busy" @click="edit(link)"><Pencil :size="14" /><span>编辑</span></button>
+            <button class="bare remove" :aria-label="'删除 ' + link.name" :title="link.parent ? '删除二级菜单' : '删除网站'"
+              :disabled="busy" @click="requestDelete(link)"><Trash2 :size="15" /><span>删除</span></button>
           </div>
         </article>
       </div>
@@ -91,7 +94,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import {
-  Compass, Search, Star, History, SlidersHorizontal, Import, Download, Plus, House, X,
+  Compass, Search, Star, History, Trash2, Import, Download, Plus, House, X,
   List, LayoutGrid, Pencil, ChevronDown
 } from 'lucide-vue-next'
 import SiteMark from './SiteMark.vue'
@@ -103,7 +106,7 @@ import { usePortal } from '../composables/usePortal.js'
 const props = defineProps({ active: Boolean, directory: Object, loadError: String, startOnPortal: Boolean })
 const emit = defineEmits(['saved','visit','retry','update:startOnPortal'])
 const state = usePortal(props, emit)
-const { busy, error, dialog, query, group, sites, groups, favorites, isPinned, show, openChildren, edit, pin, chooseBackup } = state
+const { busy, error, dialog, query, group, sites, groups, favorites, isPinned, show, openChildren, edit, requestDelete, pin, chooseBackup } = state
 const compact = ref(false), search = ref(null), scroller = ref(null)
 const storageOpen = ref(false)
 function applyDirectory(directory) {

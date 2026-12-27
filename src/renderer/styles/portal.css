@@ -78,7 +78,9 @@ h2 { font-size: 14px; }
 .identity small, .result-url { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
 .identity b { color: var(--warning); font-size: 10px; }
 .site-actions { grid-row: 1; grid-column: 2; }
-.site-actions .bare { padding: 5px; }
+.site-actions .bare { padding: 5px; font-size: 12px; gap: 4px; }
+.site-actions .remove:hover:not(:disabled) { color: var(--error); background: var(--error-soft); }
+.sites:not(.compact) .site-actions span { display: none; }
 .children { grid-column: 1 / -1; gap: 6px; min-width: 0; }
 .child, .more { font-size: 12px; min-height: 27px; padding: 4px 8px; border-radius: 7px; color: var(--text-secondary); }
 .child { background: var(--surface-subtle); border-color: var(--border-subtle); min-width: 0; }

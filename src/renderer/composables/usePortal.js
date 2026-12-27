@@ -9,7 +9,7 @@ export function usePortal(props, emit) {
   const api = window.electronAPI
   const busy = ref(false), error = ref(''), dialog = ref(''), draft = ref({})
   const selectedId = ref(''), parentId = ref(''), backup = ref(null)
-  let returnTo = ''
+  let returnTo = '', beforeDelete = ''
   const query = ref(''), group = ref('')
   const sites = computed(() => props.directory?.sites || [])
   const groups = computed(() => [...new Set(sites.value.map(site => site.group))])
@@ -31,6 +31,7 @@ export function usePortal(props, emit) {
   }
   function close() {
     if (busy.value) return
+    if (dialog.value === 'delete') return show(beforeDelete)
     show('')
     backup.value = null
   }
@@ -38,20 +39,23 @@ export function usePortal(props, emit) {
     parentId.value = site.id
     show('children')
   }
-  function edit(link, parent = null) {
-    returnTo = dialog.value === 'children' || (parent && !link) ? 'children' : ''
+  // 搜索结果、常用列表和二级菜单共用同一份网址，操作后回到发起操作的视图。
+  function selectLink(link, parent) {
+    returnTo = dialog.value || (parent && !link ? 'children' : '')
     parentId.value = parent?.id || ''
     selectedId.value = link?.id || ''
-    draft.value = link
-      ? { ...copy(link), pinned: isPinned(link.id) }
-      : { name: '', url: '', description: '', group: group.value, pinned: false }
+  }
+  function edit(link, parent = link?.parent) {
+    selectLink(link, parent)
+    draft.value = {
+      name: link?.name ?? '', url: link?.url ?? '', description: link?.description ?? '',
+      group: link?.group ?? group.value, pinned: !!link && isPinned(link.id)
+    }
     show(parent ? 'child' : 'site')
   }
   function requestDelete(link) {
-    if (link) {
-      selectedId.value = link.id
-      returnTo = 'children'
-    }
+    beforeDelete = dialog.value
+    if (link) selectLink(link, link.parent)
     show('delete')
   }
 
@@ -98,7 +102,7 @@ export function usePortal(props, emit) {
     }, child ? '二级菜单已保存' : '网站已保存')
     if (!ok) return
     query.value = ''
-    if (!child && group.value) group.value = data.group.trim() || '未分类'
+    if (!child && group.value && returnTo !== 'favorites') group.value = data.group.trim() || '未分类'
     show(returnTo)
   }
   async function deleteLink() {

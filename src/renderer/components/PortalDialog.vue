@@ -1,5 +1,5 @@
 <template>
-  <AppDialog :open="!!dialog" :title="title" width="550px" :dismiss-on-backdrop="dialog === 'children'" @close="close">
+  <AppDialog :open="!!dialog" :title="title" :width="dialog === 'favorites' ? '620px' : '550px'" :dismiss-on-backdrop="listing" @close="close">
     <form v-if="editing" id="portal-form" class="edit-link" @submit.prevent="saveLink">
       <label>名称<input v-model="draft.name" maxlength="80" required data-dialog-focus class="portal-focus" :placeholder="parentId ? '例，使用文档' : '例，项目协作'" /></label>
       <label>网址<input v-model="draft.url" maxlength="8192" required placeholder="https://example.com" autocomplete="off" spellcheck="false" /></label>
@@ -11,28 +11,33 @@
       </template>
       <label class="check"><input type="checkbox" v-model="draft.pinned" />加入常用直达</label>
     </form>
-    <template v-else-if="dialog === 'children' || dialog === 'favorites'">
+    <template v-else-if="listing">
       <button v-if="dialog === 'children'" class="homepage" @click="emit('visit',current.id)">
         <SiteMark :link="current" />{{ current.name }} 首页<ArrowUpRight :size="15" />
       </button>
+      <p v-else-if="entries.length" class="hint">「移出常用」会保留原网址。编辑或删除会同步更新导航首页。</p>
       <p v-if="!entries.length">{{ parentId && dialog === 'children' ? '还没有二级菜单' : '点击网站旁的星标即可加入常用。' }}</p>
       <div v-for="(link, i) in entries" :key="link.id" class="entry">
         <button class="visit" :title="displayUrl(link.url)" @click="emit('visit',link.id)">
           <SiteMark :link="link" />
-          <span><strong>{{ link.name }}</strong><small>{{ link.parent?.name }} {{ displayUrl(link.url) }}</small></span>
+          <span><strong>{{ link.name }}</strong><small>{{ dialog === 'favorites' && link.parent ? link.parent.name + ' · ' : '' }}{{ displayUrl(link.url) }}</small></span>
         </button>
         <button :aria-label="'上移 ' + link.name" title="上移" :disabled="busy || i === 0" @click="move(i,-1)"><ArrowUp :size="15" /></button>
         <button :aria-label="'下移 ' + link.name" title="下移" :disabled="busy || i === entries.length-1" @click="move(i,1)"><ArrowDown :size="15" /></button>
-        <button :disabled="busy" :aria-label="(isPinned(link.id) ? '取消常用 ' : '加入常用 ') + link.name"
+        <button v-if="dialog === 'favorites'" :disabled="busy" :aria-label="'移出常用 ' + link.name" @click="pin(link)">移出常用</button>
+        <button v-else :disabled="busy" :aria-label="(isPinned(link.id) ? '取消常用 ' : '加入常用 ') + link.name"
           :title="isPinned(link.id) ? '取消常用' : '加入常用'" :class="{ pinned: isPinned(link.id) }" @click="pin(link)">
           <Star :size="15" :fill="isPinned(link.id) ? 'currentColor' : 'none'" />
         </button>
-        <button v-if="dialog === 'children'" :aria-label="'编辑 ' + link.name" title="编辑二级菜单" @click="edit(link,current)"><Pencil :size="15" /></button>
-        <button v-if="dialog === 'children'" :aria-label="'删除 ' + link.name" title="删除二级菜单" :disabled="busy" @click="confirmDelete(link)"><Trash2 :size="15" /></button>
+        <button :aria-label="'编辑 ' + link.name" :title="link.parent ? '编辑二级菜单' : '编辑网站'"
+          :disabled="busy" @click="edit(link)"><Pencil :size="15" /><span v-if="dialog === 'favorites'">编辑</span></button>
+        <button class="remove" :aria-label="'删除 ' + link.name" :title="link.parent ? '删除二级菜单' : '删除网站'"
+          :disabled="busy" @click="requestDelete(link)"><Trash2 :size="15" /><span v-if="dialog === 'favorites'">删除</span></button>
       </div>
     </template>
     <template v-else-if="dialog === 'delete' && original">
       <p>确认删除「{{ original.name }}」？<template v-if="original.children?.length">所属的 {{ original.children.length }} 个二级菜单也会删除。</template></p>
+      <p v-if="isPinned(original.id)" class="hint">该网址会同时从常用直达和网站目录中删除。</p>
     </template>
     <template v-else-if="dialog === 'export'">
       <div class="export-modes">
@@ -64,12 +69,12 @@
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template #footer>
       <template v-if="editing">
-        <button v-if="selectedId" class="delete" :disabled="busy" @click="confirmDelete()"><Trash2 :size="15" />删除</button>
+        <button v-if="selectedId" class="delete" :disabled="busy" @click="requestDelete()"><Trash2 :size="15" />删除</button>
         <button :disabled="busy" @click="cancelEdit">取消</button>
         <button form="portal-form" type="submit" class="primary" :disabled="busy">保存</button>
       </template>
       <template v-else-if="dialog === 'delete'">
-        <button data-dialog-focus class="portal-focus" :disabled="busy" @click="show(previous)">取消</button>
+        <button data-dialog-focus class="portal-focus" :disabled="busy" @click="close">取消</button>
         <button class="confirm-delete" :disabled="busy" @click="deleteLink">确认删除</button>
       </template>
       <template v-else-if="dialog === 'export'">
@@ -100,7 +105,7 @@ import SiteMark from './SiteMark.vue'
 const { state } = defineProps({ state: { type: Object, required: true } })
 const emit = defineEmits(['visit'])
 const { busy, dialog, draft, parentId, selectedId, groups, sites, current, favorites, backup, error,
-  isPinned, show, close, edit, move, pin, saveLink, deleteLink, requestDelete, cancelEdit, restore, exportBackup } = state
+  isPinned, close, edit, move, pin, saveLink, deleteLink, requestDelete, cancelEdit, restore, exportBackup } = state
 const full = ref(false), filter = ref(''), selected = ref(new Set())
 const choices = computed(() => searchLinks({ sites: sites.value }, filter.value))
 watch(dialog, () => {
@@ -108,19 +113,17 @@ watch(dialog, () => {
   filter.value = ''
   selected.value = new Set()
 })
-let previous = ''
-function confirmDelete(link) {
-  previous = dialog.value
-  requestDelete(link)
-}
+const listing = computed(() => ['children', 'favorites'].includes(dialog.value))
 const editing = computed(() => ['site','child'].includes(dialog.value))
-const entries = computed(() => dialog.value === 'favorites' ? favorites.value : current.value?.children || [])
+const entries = computed(() => dialog.value === 'favorites'
+  ? favorites.value
+  : current.value?.children.map(link => ({ ...link, parent: current.value })) || [])
 const original = computed(() => (current.value?.children || sites.value).find(x => x.id === selectedId.value))
 const childCount = computed(() => backup.value.sites.reduce((n, site) => n + site.children.length, 0))
 const title = computed(() => {
   if (dialog.value === 'export') return '导出网址'
   if (editing.value) return (selectedId.value ? '编辑' : '添加') + (parentId.value ? '二级菜单 · ' + current.value.name : '网站')
-  return { children: current.value?.name + ' · 二级菜单', favorites: '整理常用', import: '导入网址导航', delete: parentId.value ? '删除二级菜单' : '删除网站' }[dialog.value] || '网址导航'
+  return { children: current.value?.name + ' · 二级菜单', favorites: '编辑常用', import: '导入网址导航', delete: parentId.value ? '删除二级菜单' : '删除网站' }[dialog.value] || '网址导航'
 })
 </script>
 <style scoped>
@@ -148,6 +151,7 @@ const title = computed(() => {
 .entry { display: flex; align-items: center; gap: 3px; padding: 7px 0; border-bottom: 1px solid var(--border-subtle); }
 .entry button { padding: 5px; min-width: 30px; border-color: transparent; background: transparent; }
 .entry button:disabled { opacity: .27; }
+.entry .remove:hover:not(:disabled) { color: var(--error); background: var(--error-soft); }
 .entry .visit { flex: 1; justify-content: flex-start; text-align: left; gap: 10px; }
 .visit span, .visit strong, .visit small { min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visit .site-mark { display: grid; min-width: 38px; }

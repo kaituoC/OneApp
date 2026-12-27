@@ -35,9 +35,9 @@ function failure(error) {
 }
 
 function normalizeInteger(value, fallback) {
+  if (value === undefined) return fallback
   const number = Number(value)
-  if (!Number.isFinite(number)) return fallback
-  return Math.trunc(number)
+  return Number.isSafeInteger(number) ? number : 0
 }
 
 function createRandomBytes(length, randomBytes) {
@@ -76,7 +76,7 @@ function formatUuid(bytes) {
 export function generateUuidV4(options = {}) {
   const count = normalizeInteger(options.count, 1)
   if (count < 1 || count > UUID_BATCH_LIMIT) {
-    return failure(`UUID 数量需在 1-${UUID_BATCH_LIMIT} 之间`)
+    return failure(`UUID 数量需在 1-${UUID_BATCH_LIMIT} 之间的整数`)
   }
 
   try {
@@ -109,7 +109,7 @@ function buildPasswordCharset(options) {
 export function generatePassword(options = {}) {
   const length = normalizeInteger(options.length, 16)
   if (length < 1 || length > PASSWORD_MAX_LENGTH) {
-    return failure(`密码长度需在 1-${PASSWORD_MAX_LENGTH} 之间`)
+    return failure(`密码长度需在 1-${PASSWORD_MAX_LENGTH} 之间的整数`)
   }
 
   const charset = buildPasswordCharset(options)
@@ -148,7 +148,7 @@ export function generateLorem(options = {}) {
 
   const count = normalizeInteger(options.count, 1)
   if (count < 1 || count > limit) {
-    return failure(`${mode === 'words' ? '词数' : mode === 'sentences' ? '句数' : '段数'}需在 1-${limit} 之间`)
+    return failure(`${mode === 'words' ? '词数' : mode === 'sentences' ? '句数' : '段数'}需在 1-${limit} 之间的整数`)
   }
 
   if (mode === 'words') {
@@ -176,7 +176,7 @@ export async function generateQrCode(options = {}) {
 
   const size = normalizeInteger(options.size, 256)
   if (size < QR_MIN_SIZE || size > QR_MAX_SIZE) {
-    return failure(`二维码尺寸需在 ${QR_MIN_SIZE}-${QR_MAX_SIZE} 之间`)
+    return failure(`二维码尺寸需在 ${QR_MIN_SIZE}-${QR_MAX_SIZE} 之间的整数`)
   }
 
   const errorCorrectionLevel = String(options.errorCorrectionLevel || 'M').toUpperCase()

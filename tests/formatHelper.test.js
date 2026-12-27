@@ -55,3 +55,16 @@ describe('formatHelper XML', () => {
     expect(result.displayMessage).toContain('XML')
   })
 })
+
+it('保留 SQL 注释边界、转义、引号及多行字符串', () => {
+  const sql = "SELECT   'a''  b',  $$a   b$$  FROM   orders -- only paid\r\n  WHERE  paid = 1 # yes\n ORDER  BY id;"
+  expect(minifySQL(sql).result).toBe("SELECT 'a''  b', $$a   b$$ FROM orders -- only paid\r\nWHERE paid = 1 # yes\nORDER BY id;")
+  expect(minifySQL("SELECT  /* --  ' */ 'it\\'s  fine'").result).toBe("SELECT /* --  ' */ 'it\\'s  fine'")
+})
+
+it('XML 重排保留文本的首尾空格、混合内容与 CDATA', () => {
+  for (const xml of ['<p><b>Hello</b> <b>World</b></p>', '<p a="x > y">  A  </p>', '<p> hi <b>there</b> ! </p>', '<x xml:space="preserve">\n <a/>\n</x>', '<p><![CDATA[>   <]]></p>']) {
+    expect(formatXML(xml).result).toBe(xml)
+    expect(minifyXML(xml).result).toBe(xml)
+  }
+})

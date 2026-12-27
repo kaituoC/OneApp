@@ -147,3 +147,10 @@ describe('generatorHelper QR code', () => {
     expect(result.error).toContain('纠错级别')
   })
 })
+
+it('数量和尺寸不静默截断小数', async () => {
+  expect(generateUuidV4({ count: '2.9' }).error).toContain('整数')
+  expect(generatePassword({ length: 8.2 }).error).toContain('整数')
+  expect(generateLorem({ count: 2.5 }).error).toContain('整数')
+  expect((await generateQrCode({ text: 'example', size: 256.2 })).error).toContain('整数')
+})

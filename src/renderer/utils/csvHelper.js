@@ -1,3 +1,4 @@
+import { parseStructuredJSON } from './jsonTokens.js'
 import Papa from 'papaparse'
 
 function csvError(message) {
@@ -55,6 +56,7 @@ export function csvToJson(input) {
   }
 
   const headers = parsed.meta?.fields || []
+  if (Object.keys(parsed.meta?.renamedHeaders || {}).length) return csvError('表头含重复字段，请先重命名')
   const headerError = validateHeaders(headers)
   if (headerError) return headerError
 
@@ -68,7 +70,7 @@ export function csvToJson(input) {
 export function jsonToCsv(input) {
   let parsed
   try {
-    parsed = JSON.parse(input)
+    parsed = parseStructuredJSON(input)
   } catch (error) {
     return jsonError(error.message || 'JSON 解析失败')
   }
@@ -77,21 +79,28 @@ export function jsonToCsv(input) {
     return jsonError('请输入 JSON 对象数组')
   }
 
-  const fields = []
-  parsed.forEach((row) => {
-    Object.keys(row).forEach((key) => {
-      if (!fields.includes(key)) fields.push(key)
-    })
-  })
+  const fields = [...new Set(parsed.flatMap(row => Object.keys(row)))]
 
   if (fields.length === 0) {
     return jsonError('JSON 对象数组至少需要包含一个字段')
   }
 
-  return {
-    success: true,
-    result: Papa.unparse(parsed, { columns: fields }),
-    message: `已转换 ${parsed.length} 行 JSON`
+  try {
+    let nested = false
+    const data = parsed.map(row => fields.map(key => {
+      if (!Object.hasOwn(row, key)) return ''
+      const value = row[key]
+      if (value === null || typeof value !== 'object') return value
+      nested = true
+      return JSON.stringify(value)
+    }))
+    return {
+      success: true,
+      result: Papa.unparse({ fields, data }),
+      message: `已转换 ${parsed.length} 行 JSON` + (nested ? '，嵌套字段以 JSON 文本写入' : '')
+    }
+  } catch (error) {
+    return jsonError(error.message)
   }
 }
 

@@ -1,9 +1,9 @@
+import { layoutJSON, parseStructuredJSON } from './jsonTokens.js'
 import { parseAllDocuments, stringify as stringifyYAML } from 'yaml'
 
 export function formatJSON(input) {
   try {
-    const parsed = JSON.parse(input)
-    return { success: true, result: JSON.stringify(parsed, null, 2) }
+    return layoutJSON(input, true)
   } catch (error) {
     return parseError(error, input)
   }
@@ -11,8 +11,7 @@ export function formatJSON(input) {
 
 export function minifyJSON(input) {
   try {
-    const parsed = JSON.parse(input)
-    return { success: true, result: JSON.stringify(parsed) }
+    return layoutJSON(input, false)
   } catch (error) {
     return parseError(error, input)
   }
@@ -44,7 +43,7 @@ export function unescapeJSON(input) {
 
 export function jsonToYAML(input) {
   try {
-    const parsed = JSON.parse(input)
+    const parsed = parseStructuredJSON(input)
     return { success: true, result: stringifyYAML(parsed) }
   } catch (error) {
     return parseError(error, input)
@@ -54,7 +53,17 @@ export function jsonToYAML(input) {
 export function yamlToJSON(input) {
   const parsed = parseSingleYAMLDocument(input)
   if (!parsed.success) return parsed
-  return { success: true, result: JSON.stringify(parsed.value, null, 2) }
+  try {
+    const result = JSON.stringify(parsed.value, (_, value) => {
+      if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
+        throw new Error('数值无法安全转成 JSON，请用引号包裹该值')
+      }
+      return value
+    }, 2)
+    return { success: true, result }
+  } catch (error) {
+    return yamlError(error)
+  }
 }
 
 export function validateYAML(input) {
@@ -107,8 +116,8 @@ function parseError(error, input) {
   let line = 1
   let column = 1
 
-  if (positionMatch) {
-    const pos = parseInt(positionMatch[1], 10)
+  if (positionMatch || error.position !== undefined) {
+    const pos = error.position ?? parseInt(positionMatch[1], 10)
     const lines = input.substring(0, pos).split('\n')
     line = lines.length
     column = lines[lines.length - 1].length + 1

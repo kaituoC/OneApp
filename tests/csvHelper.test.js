@@ -72,3 +72,10 @@ describe('csvHelper previewCsvTable', () => {
     expect(result.displayMessage).toContain('不能为空')
   })
 })
+
+it('嵌套对象、数组作为 JSON 文本导出，拒绝重复键和超精度数值', () => {
+  const result = jsonToCsv('[{"data":{"v":1},"values":[1,2]}]')
+  expect(previewCsvTable(result.result).table.rows[0]).toEqual(['{"v":1}', '[1,2]'])
+  expect(jsonToCsv('[{"id":9007199254740993}]').success).toBe(false)
+  expect(jsonToCsv('[{"v":1,"v":2}]').success).toBe(false)
+})

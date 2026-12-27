@@ -34,3 +34,24 @@ describe('跨工具输入保护', () => {
     expect(api.pendingInput.value).toBeNull()
   })
 })
+
+it('对比原文保护仅 B 有内容的情况，拒绝追加和超限请求', () => {
+  const api = provideSendTo(vi.fn(), vi.fn())
+  api.registerInput('diff', side => side === 'right' ? 'B' : '')
+  expect(api.compareOriginal('origin', 'formatted')).toBe(true)
+  expect(api.transferRequest.value.existingRight).toBe('B')
+  expect(api.confirmTransfer('append')).toBe(false)
+  expect(api.confirmTransfer('replace')).toBe(true)
+  expect(api.pendingInput.value).toMatchObject({pair:true,content:'origin',right:'formatted'})
+  expect(api.compareOriginal('x','y'.repeat(512 * 1024 + 1))).toBe(false)
+})
+
+it('仅传入 B 时检查新文，不修改子工具状态', () => {
+  const select = vi.fn(), api = provideSendTo(vi.fn(), select)
+  api.registerInput('diff', side => side === 'right' ? 'existing' : '')
+  api.sendTo('diff', 'next', 'right')
+  expect(api.transferRequest.value.existing).toBe('existing')
+  api.confirmTransfer('append')
+  expect(api.pendingInput.value).toMatchObject({subKey:'right',content:'existing\nnext'})
+  expect(select).not.toHaveBeenCalled()
+})

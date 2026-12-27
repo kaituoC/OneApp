@@ -52,6 +52,7 @@
             <span v-if="input || hasResult" :class="['tool-status-chip', hasError ? 'error' : hasResult ? 'success' : '']" role="status" aria-live="polite">
               {{ resultStatus }}
             </span>
+            <button v-if="output && !validationOnly && !hasError && !resultStale" class="compare-original" @click="compareOriginal(input, output)" title="对比原文" aria-label="对比原文"><GitCompareArrows :size="14" /><span>对比原文</span></button>
             <button @click="copyResult" :disabled="!output || hasError || resultStale">复制</button>
             <OverflowMenu v-if="output && !hasError && !resultStale" label="发送到" :items="sendTargets" @select="handleSendTo" />
             <button @click="clearAll" :disabled="!input && !hasResult">清空</button>
@@ -114,6 +115,7 @@
 </template>
 
 <script setup>
+import { GitCompareArrows } from 'lucide-vue-next'
 import { computed, ref, watch, nextTick } from 'vue'
 import { ArrowRightLeft, CheckCheck, FileInput, FileOutput, ListTree, Minimize2, Play, Table2, WrapText, Unlink } from 'lucide-vue-next'
 import { SUB_TOOLS } from '../utils/navigation.js'
@@ -170,7 +172,7 @@ const tablePreview = ref(null)
 const { output, statusMessage, hasError, reset, setSuccess, setError } = useToolResult()
 const { copyMessage, copyToClipboard } = useCopyToast()
 
-const { sendTo } = useSendTo()
+const { sendTo, compareOriginal } = useSendTo()
 const sendTargets = computed(() => getSendTargets('json', props.subTool))
 
 function handleSendTo(key) {
@@ -187,7 +189,7 @@ watch(pendingInput, (val) => {
       pendingInput.value = null
     })
   }
-})
+}, { immediate: true })
 
 const ACTIONS = {
   json: [
@@ -257,6 +259,7 @@ const inputPlaceholder = computed(() =>
 )
 const modeActions = computed(() => ACTIONS[mode.value])
 const hasResult = computed(() => Boolean(output.value || tablePreview.value || jsonPathMatches.value.length || statusMessage.value))
+const validationOnly = ref(false)
 const resultStatus = computed(() => {
   if (resultStale.value) return '待更新'
   if (hasError.value) return '错误'
@@ -265,6 +268,7 @@ const resultStatus = computed(() => {
 })
 
 function runAction(action) {
+  validationOnly.value = action === 'validate' || action === 'validate-yaml'
   processedInput.value = input.value
   processedExpression.value = action === 'jsonpath' ? jsonPathExpression.value : null
   const handlers = {
@@ -292,13 +296,14 @@ const processedInput = ref('')
 const processedExpression = ref(null)
 const resultStale = computed(() => hasResult.value && (input.value !== processedInput.value || (processedExpression.value !== null && jsonPathExpression.value !== processedExpression.value)))
 function snapshotMode() {
-  return { input: input.value, output: output.value, wrapLines: wrapLines.value, statusMessage: statusMessage.value, hasError: hasError.value, jsonPathMatches: jsonPathMatches.value, tablePreview: tablePreview.value, expression: jsonPathExpression.value, processedInput: processedInput.value, processedExpression: processedExpression.value }
+  return { validationOnly: validationOnly.value, input: input.value, output: output.value, wrapLines: wrapLines.value, statusMessage: statusMessage.value, hasError: hasError.value, jsonPathMatches: jsonPathMatches.value, tablePreview: tablePreview.value, expression: jsonPathExpression.value, processedInput: processedInput.value, processedExpression: processedExpression.value }
 }
 useRegisterInput('json', sub => sub === mode.value ? input.value : modeDrafts.get(sub)?.input || '')
 function setMode(nextMode) {
   modeDrafts.set(mode.value, snapshotMode())
   mode.value = nextMode
   const saved = modeDrafts.get(nextMode) || {}
+  validationOnly.value = !!saved.validationOnly
   wrapLines.value = saved.wrapLines ?? true
   input.value = saved.input || ''; output.value = saved.output || ''; statusMessage.value = saved.statusMessage || ''; hasError.value = saved.hasError || false
   jsonPathMatches.value = saved.jsonPathMatches || []; tablePreview.value = saved.tablePreview || null
@@ -568,4 +573,6 @@ function clearAll() {
     min-height: 280px;
   }
 }
+.compare-original { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+@media (max-width: 1120px) { .compare-original span { display: none; } }
 </style>

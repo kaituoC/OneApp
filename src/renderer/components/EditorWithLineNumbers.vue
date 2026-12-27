@@ -2,7 +2,7 @@
   <div class="editor-wrapper" :class="{ 'wrap-lines': wrap }" :style="{ fontSize: fontSize + 'px' }">
     <div class="line-numbers" ref="lineNumbersRef" :style="{ paddingBottom: 16 + horizontalScrollbarHeight + 'px' }">
       <div
-        v-for="line in lineCount"
+        v-for="line in visibleNumbers"
         :key="line"
         class="line-number" :style="{height:(lineHeights[line-1] || fontSize*1.6) + 'px'}"
       >{{ line }}</div>
@@ -20,7 +20,7 @@
       @input="emit('update:modelValue', content)"
       spellcheck="false"
     ></textarea>
-    <div ref="mirrorRef" class="line-mirror" aria-hidden="true" :style="{ width: mirrorWidth + 'px' }"><div v-for="(line, index) in lines" :key="index">{{ line || '\u200b' }}</div></div>
+    <div v-if="wrap" ref="mirrorRef" class="line-mirror" aria-hidden="true" :style="{ width: mirrorWidth + 'px' }"><div v-for="(line, index) in lines" :key="index">{{ line || '\u200b' }}</div></div>
   </div>
 </template>
 
@@ -47,6 +47,12 @@ const lineHeights = ref([])
 const horizontalScrollbarHeight = ref(0)
 const lines = computed(() => content.value.split('\n'))
 const lineCount = computed(() => lines.value.length)
+const firstLine = ref(0), pageLines = ref(80)
+const visibleNumbers = computed(() => {
+  if (props.wrap) return lineCount.value
+  const count = Math.max(0, Math.min(pageLines.value, lineCount.value - firstLine.value))
+  return Array.from({ length: count }, (_, i) => firstLine.value + i + 1)
+})
 const requestMeasure = globalThis.requestAnimationFrame ?? (callback => setTimeout(callback, 0))
 const cancelMeasure = globalThis.cancelAnimationFrame ?? clearTimeout
 let resizeObserver
@@ -90,7 +96,17 @@ onUnmounted(() => {
 // 同步滚动
 function syncLineScroll() {
   if (lineNumbersRef.value && textareaRef.value) {
-    lineNumbersRef.value.scrollTop = textareaRef.value.scrollTop
+    const top = textareaRef.value.scrollTop
+    if (props.wrap) {
+      lineNumbersRef.value.scrollTop = top
+      lineNumbersRef.value.style.paddingTop = ''
+    } else {
+      const height = parseFloat(getComputedStyle(textareaRef.value).lineHeight) || props.fontSize * 1.6
+      firstLine.value = Math.max(0, Math.floor(top / height) - 2)
+      pageLines.value = Math.ceil(textareaRef.value.clientHeight / height) + 6
+      lineNumbersRef.value.style.paddingTop = (16 + firstLine.value * height) + 'px'
+      nextTick(() => { if (lineNumbersRef.value) lineNumbersRef.value.scrollTop = top })
+    }
   }
 }
 function onScroll() {

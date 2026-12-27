@@ -2,6 +2,21 @@
 // 支持创建/增量保存/读取最近一条；读失败容错返回 null，绝不抛出阻断主流程。
 import fs from 'fs'
 import path from 'path'
+import { randomUUID } from 'node:crypto'
+
+// 先在同目录完整写入，再替换当前版本，避免写入中断清空原记录。
+function writeSnapshot(file, data) {
+  const temp = file + '.' + randomUUID() + '.tmp'
+  try {
+    fs.writeFileSync(temp, JSON.stringify(data, null, 2), { mode: 0o600, flag: 'wx' })
+    fs.renameSync(temp, file)
+  } catch (error) {
+    if (error.code !== 'EEXIST') {
+      try { fs.unlinkSync(temp) } catch { /* 写入前可能已经失败 */ }
+    }
+    throw error
+  }
+}
 
 export function createRecordStore(baseDir) {
   const dir = path.join(baseDir, 'agent-workshop-records')
@@ -15,8 +30,8 @@ export function createRecordStore(baseDir) {
     save(record) {
       ensure()
       try {
-        fs.writeFileSync(path.join(dir, `${record.id}.json`), JSON.stringify(record, null, 2), 'utf-8')
-        fs.writeFileSync(lastPtr, JSON.stringify({ id: record.id }), 'utf-8')
+        writeSnapshot(path.join(dir, `${record.id}.json`), record)
+        writeSnapshot(lastPtr, { id: record.id })
         return { success: true }
       } catch (e) {
         return { success: false, error: e.message }

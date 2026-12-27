@@ -38,3 +38,15 @@ describe('文件授权集合',()=>{
   expect(access.grantFile(path.join(alias,'new.md'),true)).toBe(path.join(fs.realpathSync(work),'new.md'))
  })
 })
+
+it('写回前按字节验证原文件，拒绝覆盖外部修改或重新创建已删除文件', () => {
+  const access = createFileAccess()
+  const file = access.grantFile(path.join(fixture(), 'work', 'a.md'))
+  expect(access.writeText(file, 'B', 'A').success).toBe(true)
+  fs.writeFileSync(file, 'outside')
+  expect(access.writeText(file, 'C', 'B').code).toBe('FILE_CHANGED')
+  expect(fs.readFileSync(file, 'utf8')).toBe('outside')
+  fs.unlinkSync(file)
+  expect(access.writeText(file, 'C', 'B').code).toBe('FILE_CHANGED')
+  expect(fs.existsSync(file)).toBe(false)
+})

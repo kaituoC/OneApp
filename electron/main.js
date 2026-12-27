@@ -218,14 +218,13 @@ handle('read-file', async (event, filePath) => {
   }
 }, validPath)
 
-handle('write-file', async (event, filePath, content) => {
+handle('write-file', async (event, filePath, content, expected) => {
   try {
-    fs.writeFileSync(fileAccess.requireAccess(filePath, {write:true}), content, 'utf-8')
-    return { success: true }
+    return fileAccess.writeText(filePath, content, expected)
   } catch (error) {
     return { success: false, error: error.message }
   }
-}, (p, c) => validPath(p) && validText(c))
+}, (p, c, expected) => validPath(p) && validText(c) && (expected === undefined || validText(expected)))
 
 // 读取目录直接子项（懒加载目录树用）：返回 [{ name, path, isDirectory }]
 // 排序：文件夹优先，组内按名称升序。过滤交给渲染层，主进程保持通用。

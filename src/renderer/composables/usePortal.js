@@ -68,7 +68,9 @@ export function usePortal(props, emit) {
       if (message) publishToolStatus(message, 'success')
       return true
     } catch (e) {
-      error.value = e?.message?.includes('Error invoking') ? '保存失败，请检查本机存储后重试' : e.message || '保存失败'
+      error.value = e?.message?.includes('网址文件已变化')
+        ? '网址文件已变化，请在「备份与恢复」中重新读取后再试。'
+        : e?.message?.includes('Error invoking') ? '保存失败，请检查本机存储后重试' : e?.message || '保存失败'
       return false
     } finally { busy.value = false }
   }
@@ -141,7 +143,10 @@ export function usePortal(props, emit) {
       if (!write.success) throw new Error()
       show('')
       publishToolStatus(sharing ? '已导出 ' + data.sites.length + ' 个网址' : '已导出完整备份', 'success')
-    } catch { error.value = '无法导出网址，请检查目标目录后重试' }
+    } catch (e) {
+      error.value = e?.message?.includes('不能覆盖导航数据')
+        ? '请另选文件，不能覆盖导航数据或历史版本。' : '无法导出网址，请检查目标目录后重试'
+    }
     finally { busy.value = false }
   }
   return { busy, error, dialog, draft, selectedId, parentId, backup, query, group, sites, groups, current, favorites,

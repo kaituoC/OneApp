@@ -1,0 +1,263 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import fs from 'node:fs'
+import fsp from 'node:fs/promises'
+import path from 'node:path'
+import { fixture, tempFolder } from './portalFixture.js'
+
+afterEach(() => vi.restoreAllMocks())
+
+function sample(name = '自定义') {
+  return {
+    version: 1,
+    sites: [
+      { id:'one', name, url:'https://example.org/a?q=1#p', group:'阅读', description:'简介', children:[
+        { id:'child', name:'文章', url:'https://example.org/read' }
+      ] },
+      { id:'two', name:'示例', url:'https://example.net/', group:'收藏', description:'', children:[] }
+    ],
+    favorites: ['child', 'two', 'one']
+  }
+}
+const empty = { version:1, sites:[], favorites:[] }
+const read = file => JSON.parse(fs.readFileSync(file,'utf8'))
+const write = (file,value) => fs.writeFileSync(file, JSON.stringify(value))
+const filename = folder => path.join(folder, 'bookmarks.json')
+
+it.each([sample(), empty])('升级保持原始内容与顺序，移除旧字段前已有两份可独立读取的副本 %#', async directory => {
+  const { api, data, file, history, restart } = fixture()
+  data.set('websitePortal', directory)
+  data.set('theme', 'light')
+  const remove = vi.spyOn(data, 'delete').mockImplementation(key => {
+    expect(read(file)).toEqual(directory)
+    expect(read(path.join(history, fs.readdirSync(history)[0]))).toEqual(directory)
+    return Map.prototype.delete.call(data, key)
+  })
+  expect(await api.read()).toEqual(directory)
+  expect(remove).toHaveBeenCalledWith('websitePortal')
+  expect(data.get('theme')).toBe('light')
+  expect(await restart().read()).toEqual(directory)
+  expect((await api.details()).items).toHaveLength(1)
+  expect(data.has('websitePortal')).toBe(false)
+  if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o077).toBe(0)
+})
+
+it('主文件创建失败或历史落盘失败时保留原配置，重试不会丢失个人网址', async () => {
+  const { api, file, data, history, restart } = fixture()
+  data.set('websitePortal',sample())
+  fs.mkdirSync(file)
+  await expect(api.read()).rejects.toThrow()
+  expect(data.get('websitePortal')).toEqual(sample())
+  fs.rmdirSync(file)
+  fs.writeFileSync(history,'occupied')
+  await expect(api.read()).rejects.toThrow()
+  expect(data.get('websitePortal')).toEqual(sample())
+  expect(read(file)).toEqual(sample())
+  fs.unlinkSync(history)
+  expect(await restart().read()).toEqual(sample())
+  expect(data.has('websitePortal')).toBe(false)
+})
+
+it('迁移中断和两份内容并存时保留原文件，旧配置可从历史恢复', async () => {
+  const { api, data, file, restart } = fixture()
+  data.set('websitePortal', sample())
+  write(file,sample('existing'))
+  vi.spyOn(data,'set').mockImplementationOnce(() => { throw Error('disk full') })
+  await expect(api.read()).rejects.toThrow()
+  expect(data.get('websitePortal')).toEqual(sample())
+  const next = restart()
+  expect(await next.read()).toEqual(sample('existing'))
+  const old = (await next.details()).items.find(item => item.reason === 'migration')
+  expect(await next.restore(old.id)).toEqual(sample())
+  expect((await next.details()).items.some(item => item.names.includes('existing'))).toBe(true)
+})
+
+it('连续变更仅保留最近 30 份，相同内容不重复写，恢复后可以找回恢复前一版', async () => {
+  const { api, file, history, restart } = fixture()
+  await api.read()
+  const unrelated = path.join(history,'user-note.json')
+  fs.writeFileSync(unrelated,'untouched')
+  for (let n = 1; n <= 35; n++) await api.save(sample('n' + n))
+  await api.save(sample('n35'))
+  const { items } = await api.details()
+  expect(items).toHaveLength(30)
+  expect(items[0]).toMatchObject({ current:true, sites:2, children:1, favorites:3 })
+  expect(items.at(-1).names[0]).toBe('n6')
+  expect(await api.restore(items.at(-1).id)).toEqual(sample('n6'))
+  expect(read(file)).toEqual(sample('n6'))
+  const restored = await api.details()
+  expect(restored.items).toHaveLength(30)
+  expect(restored.items[0].reason).toBe('restore')
+  expect(restored.items[1].names[0]).toBe('n35')
+  await api.restore(restored.items[1].id)
+  expect((await api.details()).items.filter(item => item.current)).toHaveLength(1)
+  expect(await restart().read()).toEqual(sample('n35'))
+  expect(fs.readFileSync(unrelated,'utf8')).toBe('untouched')
+})
+
+it('写入失败不更改主文件或消耗历史名额，不把系统异常内容发给页面', async () => {
+  const { api, file, root } = fixture()
+  const initial = await api.read()
+  vi.spyOn(fsp,'rename').mockRejectedValueOnce(Error('private path'))
+  await expect(api.save(sample())).rejects.toThrow('访问网址目录')
+  expect(read(file)).toEqual(initial)
+  expect((await api.details()).items).toHaveLength(1)
+  expect(fs.readdirSync(root).some(name=>name.endsWith('.tmp'))).toBe(false)
+  expect(await api.save(sample())).toEqual(sample())
+})
+
+it('外部改动不得被旧视图、打开动作或过期恢复请求覆盖', async () => {
+  const { api, file, open } = fixture()
+  await api.read()
+  await api.save(sample())
+  const { items } = await api.details()
+  write(file,sample('外部更新'))
+  await expect(api.save(empty)).rejects.toThrow('已变化')
+  await expect(api.open('one')).rejects.toThrow('已变化')
+  expect(open).not.toHaveBeenCalled()
+  await expect(api.restore(items.at(-1).id)).rejects.toThrow('已变化')
+  expect((await api.details()).state).toBe('changed')
+  expect(await api.read()).toEqual(sample('外部更新'))
+})
+
+it('主文件损坏或丢失不重置示例，历史独立可用，恢复前保留原始损坏文件', async () => {
+  const { api, file, history, restart } = fixture()
+  await api.read()
+  await api.save(sample())
+  fs.writeFileSync(file,'{bad')
+  const next = restart()
+  await expect(next.read()).rejects.toThrow('无效')
+  const state = await next.details()
+  expect(state.state).toBe('damaged')
+  expect(await next.restore(state.items[0].id)).toEqual(sample())
+  const broken = fs.readdirSync(history).find(name => name.startsWith('damaged-'))
+  expect(fs.readFileSync(path.join(history,broken),'utf8')).toBe('{bad')
+  fs.unlinkSync(file)
+  await expect(restart().read()).rejects.toThrow('找不到')
+  expect((await next.details()).state).toBe('missing')
+  expect(await next.restore(state.items[0].id)).toEqual(sample())
+})
+
+it('被篡改的版本和任意路径都不能用于恢复', async () => {
+  const { api, file, history } = fixture()
+  await api.read()
+  await api.save(sample())
+  const { items } = await api.details()
+  write(path.join(history,items[1].id),empty)
+  await expect(api.restore(items[1].id)).rejects.toThrow('损坏')
+  await expect(api.restore('../bookmarks.json')).rejects.toThrow()
+  expect((await api.details()).invalid).toBe(1)
+  expect(read(file)).toEqual(sample())
+})
+
+it('复制到空同步目录，历史仅在本机，原文件保留，重启后可切回已有目录', async () => {
+  const { api, file, restart } = fixture()
+  await api.read()
+  await api.save(sample())
+  const target = tempFolder()
+  await api.details()
+  const choice = await api.prepareLocation(target)
+  expect(choice.mode).toBe('copy')
+  expect(fs.readdirSync(target)).toEqual([])
+  await api.switchLocation(choice.token)
+  expect(fs.readdirSync(target)).toEqual(['bookmarks.json'])
+  expect(read(file)).toEqual(read(filename(target)))
+  const next = restart()
+  expect(await next.read()).toEqual(sample())
+  await next.save(empty)
+  expect(read(filename(target))).toEqual(empty)
+  expect(read(file)).toEqual(sample())
+  expect((await next.details()).custom).toBe(true)
+  const back = await next.prepareLocation(null)
+  expect(back.mode).toBe('existing')
+  expect(await next.switchLocation(back.token)).toEqual(sample())
+  expect(read(filename(target))).toEqual(empty)
+})
+
+it('目标冲突、同名文件损坏、切换配置失败或重复确认均不会覆盖目标', async () => {
+  const { api, data, file } = fixture()
+  const initial = await api.read()
+  await api.details()
+  const target = tempFolder()
+  const choice = await api.prepareLocation(target)
+  write(filename(target), sample())
+  await expect(api.switchLocation(choice.token)).rejects.toThrow('已变化')
+  await expect(api.switchLocation(choice.token)).rejects.toThrow()
+  const existing = await api.prepareLocation(target)
+  vi.spyOn(data,'set').mockImplementationOnce(() => { throw Error('fail') })
+  await expect(api.switchLocation(existing.token)).rejects.toThrow()
+  expect(read(filename(target))).toEqual(sample())
+  expect((await api.details()).items).toHaveLength(1)
+  fs.writeFileSync(filename(target), 'invalid')
+  await expect(api.prepareLocation(target)).rejects.toThrow('无效')
+  expect(read(file)).toEqual(initial)
+  expect((await api.details()).custom).toBe(false)
+})
+
+it('目录离线后可预览并从最新本机版本转移至新位置', async () => {
+  const { api, restart } = fixture()
+  const target = tempFolder()
+  await api.read()
+  await api.details()
+  const plan = await api.prepareLocation(target)
+  await api.switchLocation(plan.token)
+  await api.save(sample())
+  fs.unlinkSync(filename(target))
+  fs.rmdirSync(target)
+  const next = restart()
+  await expect(next.read()).rejects.toThrow()
+  expect((await next.details()).state).toBe('unavailable')
+  const to = await next.prepareLocation(tempFolder())
+  expect(to.mode).toBe('recovery')
+  expect(await next.switchLocation(to.token)).toEqual(sample())
+})
+
+it('拒绝经由书签文件或历史目录的符号链接读写', async () => {
+  const { api, file, history } = fixture()
+  const target = filename(tempFolder())
+  write(target,sample())
+  fs.symlinkSync(target,file)
+  await expect(api.read()).rejects.toThrow()
+  fs.unlinkSync(file)
+  fs.symlinkSync(path.dirname(target),history,'dir')
+  await expect(api.read()).rejects.toThrow()
+  expect(read(target)).toEqual(sample())
+})
+
+it('旧配置清理中断后重启可重试，不会重复创建相同的版本', async () => {
+  const { api, data, file, restart } = fixture()
+  data.set('websitePortal', sample())
+  vi.spyOn(data, 'delete').mockImplementationOnce(() => { throw Error('interrupted') })
+  await expect(api.read()).rejects.toThrow()
+  expect(data.get('websitePortal')).toEqual(read(file))
+  const next = restart()
+  expect(await next.read()).toEqual(sample())
+  expect(data.has('websitePortal')).toBe(false)
+  expect((await next.details()).items).toHaveLength(1)
+})
+
+it('升级前已有损坏文件时仍可预览旧目录，确认恢复前保留两份原始数据', async () => {
+  const { api, data, file, restart } = fixture()
+  data.set('websitePortal', sample())
+  fs.writeFileSync(file, 'incomplete')
+  await expect(api.read()).rejects.toThrow('无效')
+  expect(data.get('websitePortal')).toEqual(sample())
+  expect(fs.readFileSync(file, 'utf8')).toBe('incomplete')
+  const { items } = await api.details()
+  expect(await api.restore(items[0].id)).toEqual(sample())
+  expect(await restart().read()).toEqual(sample())
+  expect(data.has('websitePortal')).toBe(false)
+})
+
+it('另存和分享不能选用当前目录文件、默认文件或历史版本，其他位置仍可用', async () => {
+  const { api, file, history } = fixture()
+  const selected = tempFolder()
+  await api.read()
+  const { items } = await api.details()
+  const plan = await api.prepareLocation(selected)
+  await api.switchLocation(plan.token)
+  expect(api.isStorageFile(file)).toBe(true)
+  expect(api.isStorageFile(filename(selected))).toBe(true)
+  expect(api.isStorageFile(path.join(history,items[0].id))).toBe(true)
+  expect(api.isStorageFile(filename(tempFolder()))).toBe(false)
+  expect(api.isStorageFile(path.join(selected,'export.json'))).toBe(false)
+})

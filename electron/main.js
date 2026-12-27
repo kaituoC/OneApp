@@ -32,7 +32,7 @@ const store = new Store({
 })
 
 const fileAccess = createFileAccess()
-const portal = createPortal(store, url => shell.openExternal(url))
+const portal = createPortal(store, url => shell.openExternal(url), app.getPath('userData'))
 const clipboardWriter = createClipboardWriter({ clipboard, nativeImage })
 for (const key of ['workDir','agentWorkshop.repoDir']) {
   try { if (store.get(key)) fileAccess.grantDirectory(store.get(key)) } catch { /* 不存在的旧目录交给用户重新选择 */ }
@@ -254,7 +254,12 @@ handle('show-open-dialog', async (event, options) => {
 
 handle('show-save-dialog', async (event, options) => {
   const result = await withDialog(() => dialog.showSaveDialog(mainWindow, options))
-  if (!result.canceled && result.filePath) result.filePath = fileAccess.grantFile(result.filePath,true)
+  if (!result.canceled && result.filePath) {
+    result.filePath = fileAccess.grantFile(result.filePath, true)
+    if (portal.isStorageFile(result.filePath)) {
+      throw new Error('请另选文件，不能覆盖导航数据或历史版本。')
+    }
+  }
   return result
 }, validDialogOptions)
 
@@ -290,6 +295,17 @@ handle('authorize-recent', async (event, target) => {
   return {success:true,filePath:fileAccess.grantFile(result.filePaths[0])}
 }, validPath)
 handle('portal:read', () => portal.read())
+handle('portal:storage', () => portal.details())
+handle('portal:restore', (_, id) => portal.restore(id), id => typeof id === 'string' && id.length <= 100)
+handle('portal:choose-folder', async (_, useDefault) => {
+  if (useDefault) return portal.prepareLocation(null)
+  const choice = await withDialog(() => dialog.showOpenDialog(mainWindow, {
+    title: '选择网址存储文件夹', properties: ['openDirectory', 'createDirectory']
+  }))
+  if (choice.canceled || !choice.filePaths[0]) return null
+  return portal.prepareLocation(choice.filePaths[0])
+}, useDefault => typeof useDefault === 'boolean')
+handle('portal:switch-folder', (_, token) => portal.switchLocation(token), token => typeof token === 'string' && token.length === 36)
 handle('portal:save', (_, directory) => portal.save(directory))
 handle('portal:open', (_, id) => portal.open(id), id => typeof id === 'string' && id.length <= 80)
 handle('get-store', () => {

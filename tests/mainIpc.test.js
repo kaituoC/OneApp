@@ -1,4 +1,7 @@
-import {beforeAll,it,expect,vi} from 'vitest'
+import {beforeAll,afterAll,it,expect,vi} from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 const state=vi.hoisted(()=>({handlers:{},windows:[],save:vi.fn(),write:vi.fn(),clipboard:{writeText:vi.fn(),writeImage:vi.fn()},stat:vi.fn(()=>({isFile:()=>true})),loadFail:false,printFail:false,data:{},fileAccess:{grantFile:vi.fn(),grantDirectory:vi.fn(),requireAccess:vi.fn(p=>p),canAccess:vi.fn(()=>true)}}))
 vi.mock('electron-store',()=>({default:class{constructor({defaults}){state.data={...defaults}}get(k){return state.data[k]}set(k,v){
@@ -7,7 +10,7 @@ vi.mock('electron-store',()=>({default:class{constructor({defaults}){state.data=
     state.lastSettingsPatch = k
   } else state.data[k]=v
 }get store(){return state.data}}}))
-vi.mock('fs',()=>({default:{existsSync:()=>false,statSync:state.stat,accessSync:vi.fn(),constants:{R_OK:4},writeFileSync:state.write,readFileSync:()=>'',promises:{readdir:async()=>[]}}}))
+vi.mock('fs',async importOriginal=>({...await importOriginal(),default:{existsSync:()=>false,statSync:state.stat,accessSync:vi.fn(),constants:{R_OK:4},writeFileSync:state.write,readFileSync:()=>'',promises:{readdir:async()=>[]}}}))
 vi.mock('../electron/fileAccess.js',()=>({createFileAccess:()=>state.fileAccess}))
 vi.mock('../electron/agentWorkshop/ipc.js',()=>({registerAgentWorkshopIpc:()=>({isActive:()=>false})}))
 vi.mock('electron',()=>{
@@ -18,18 +21,20 @@ vi.mock('electron',()=>{
   async loadFile(file){this.webContents.mainFrame.url=pathToFileURL(file).href}
   static fromWebContents(){return state.windows[0]}
  }
- return {app:{setName:vi.fn(),isPackaged:false,getVersion:()=> 'test',whenReady:()=>Promise.resolve(),on:vi.fn(),quit:vi.fn(),dock:{setIcon:vi.fn()}},BrowserWindow:Window,ipcMain:{handle:(key,fn)=>{state.handlers[key]=fn}},dialog:{showSaveDialog:state.save,showMessageBox:vi.fn(),showOpenDialog:vi.fn()},clipboard:state.clipboard,nativeImage:{createFromPath:vi.fn(),createFromBuffer:vi.fn(()=>({isEmpty:()=>false,getSize:()=>({width:1,height:1})}))},nativeTheme:{shouldUseDarkColors:false,on:vi.fn()},screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1440,height:900}}]},shell:{openExternal:vi.fn()},Menu:{buildFromTemplate:()=>({getMenuItemById:()=>({enabled:true})}),setApplicationMenu:vi.fn()}}
+ return {app:{getPath:()=>state.root,setName:vi.fn(),isPackaged:false,getVersion:()=> 'test',whenReady:()=>Promise.resolve(),on:vi.fn(),quit:vi.fn(),dock:{setIcon:vi.fn()}},BrowserWindow:Window,ipcMain:{handle:(key,fn)=>{state.handlers[key]=fn}},dialog:{showSaveDialog:state.save,showMessageBox:vi.fn(),showOpenDialog:vi.fn()},clipboard:state.clipboard,nativeImage:{createFromPath:vi.fn(),createFromBuffer:vi.fn(()=>({isEmpty:()=>false,getSize:()=>({width:1,height:1})}))},nativeTheme:{shouldUseDarkColors:false,on:vi.fn()},screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1440,height:900}}]},shell:{openExternal:vi.fn()},Menu:{buildFromTemplate:()=>({getMenuItemById:()=>({enabled:true})}),setApplicationMenu:vi.fn()}}
 })
-beforeAll(async()=>{await import('../electron/main.js');await Promise.resolve()})
+afterAll(()=>{if(state.root)rmSync(state.root,{recursive:true,force:true})})
+beforeAll(async()=>{state.root=mkdtempSync(path.join(os.tmpdir(),'oneapp-main-'));await import('../electron/main.js');await Promise.resolve()})
 const event=()=>({sender:state.windows[0].webContents,senderFrame:state.windows[0].webContents.mainFrame})
 it('导航通过独立 IPC 读写目录并仅按已保存入口 ID 打开链接', async () => {
  const {shell}=await import('electron')
  const handlers=state.handlers
  const site={id:'site',name:'示例',url:'http://work.example.org',group:'工作',children:[]}
- const saved=handlers['portal:save'](event(),{sites:[site],favorites:[],version:1})
- expect(handlers['portal:read'](event())).toEqual(saved)
+ await handlers['portal:read'](event())
+ const saved=await handlers['portal:save'](event(),{sites:[site],favorites:[],version:1})
+ expect(await handlers['portal:read'](event())).toEqual(saved)
  expect(()=>handlers['portal:read']({})).toThrow()
- expect(()=>handlers['portal:save'](event(),{sites:[],version:2})).toThrow()
+ await expect(handlers['portal:save'](event(),{sites:[],version:2})).rejects.toThrow()
  await expect(handlers['portal:open'](event(),'http://example.org')).rejects.toThrow()
  await handlers['portal:open'](event(),'site')
  expect(shell.openExternal).toHaveBeenCalledWith('http://work.example.org/')
@@ -94,4 +99,31 @@ it('批量保存偏好，跳过未变化字段及重复写入', () => {
   const saved = state.lastSettingsPatch
   save(event(), { theme: 'light', fontSize: 18 })
   expect(state.lastSettingsPatch).toBe(saved)
+})
+
+it('导航选择目录只能用系统面板和一次性确认，不能改通用路径权限或直接写配置', async () => {
+  const { dialog } = await import('electron')
+  const handlers = state.handlers
+  expect(() => handlers['portal:storage']({})).toThrow()
+  expect(() => handlers['portal:choose-folder'](event(), '/tmp/other')).toThrow()
+  expect(() => handlers['set-store'](event(), { portalFolder:'/tmp' })).toThrow()
+  expect(() => handlers['portal:switch-folder'](event(), '/tmp')).toThrow()
+  await handlers['portal:read'](event())
+  await handlers['portal:storage'](event())
+  await expect(handlers['portal:restore'](event(), '../outside')).rejects.toThrow()
+  state.fileAccess.grantDirectory.mockClear()
+  dialog.showOpenDialog.mockResolvedValueOnce({ canceled:true })
+  expect(await handlers['portal:choose-folder'](event(), false)).toBeNull()
+  const dir = mkdtempSync(path.join(state.root, 'sync-'))
+  dialog.showOpenDialog.mockResolvedValueOnce({ canceled:false, filePaths:[dir] })
+  const choice = await handlers['portal:choose-folder'](event(), false)
+  expect(choice.mode).toBe('copy')
+  await handlers['portal:switch-folder'](event(), choice.token)
+  await expect(handlers['portal:switch-folder'](event(), choice.token)).rejects.toThrow()
+  const { folder } = await handlers['portal:storage'](event())
+  state.save.mockResolvedValueOnce({ canceled:false, filePath:'/alias/bookmarks.json' })
+  state.fileAccess.grantFile.mockReturnValueOnce(path.join(folder, 'bookmarks.json'))
+  await expect(handlers['show-save-dialog'](event(), {})).rejects.toThrow('不能覆盖导航数据')
+  expect(state.fileAccess.grantDirectory).not.toHaveBeenCalled()
+  expect(handlers['get-store'](event())).not.toHaveProperty('portalFolder')
 })

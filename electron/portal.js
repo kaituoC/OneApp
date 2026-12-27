@@ -1,4 +1,5 @@
-import { listLinks, normalizePortal } from '../src/shared/portal.js'
+import { createPortalStorage } from './portalStorage.js'
+import { listLinks } from '../src/shared/portal.js'
 
 // 示例仅使用公开网址。首次保存后，以用户自己的目录（包括空目录）为准。
 function examples() {
@@ -36,21 +37,13 @@ function examples() {
   return { version: 1, sites, favorites: ['baidu', 'bing', 'bilibili', 'xinhua', 'zhihu', 'github'] }
 }
 
-export function createPortal(store, openExternal) {
-  function read() {
-    const saved = store.get('websitePortal')
-    return normalizePortal(saved === undefined ? examples() : saved)
-  }
-  function save(input) {
-    const next = normalizePortal(input)
-    store.set('websitePortal', next)
-    return next
-  }
+export function createPortal(store, openExternal, userData) {
+  const storage = createPortalStorage(store, userData, examples)
   async function open(id) {
-    const link = listLinks(read()).find(item => item.id === id)
+    const link = listLinks(await storage.current()).find(item => item.id === id)
     if (!link) throw new Error('未找到已保存的网址')
     await openExternal(link.url)
     return { success: true }
   }
-  return { read, save, open }
+  return { ...storage, open }
 }

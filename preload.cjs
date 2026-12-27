@@ -9,6 +9,10 @@ function subscribe(channel, callback) {
 contextBridge.exposeInMainWorld('electronAPI', {
   portal: {
     read: () => ipcRenderer.invoke('portal:read'),
+    storage: () => ipcRenderer.invoke('portal:storage'),
+    restore: id => ipcRenderer.invoke('portal:restore', id),
+    chooseFolder: useDefault => ipcRenderer.invoke('portal:choose-folder', useDefault),
+    switchFolder: token => ipcRenderer.invoke('portal:switch-folder', token),
     save: directory => ipcRenderer.invoke('portal:save', directory),
     open: id => ipcRenderer.invoke('portal:open', id)
   },

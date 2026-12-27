@@ -255,6 +255,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `StatusBar.vue`：底部状态栏，必须覆盖全部一级工具名称。
 - `PortalStorageDialog.vue` 提供导航位置选择、版本摘要与确认恢复。`electron/portalStorage.js` 负责旧配置迁移、外部变更检测与切换，`electron/portalFiles.js` 负责文件校验和本机历史轮转。只在主文件和本机快照验证后清理旧字段。存储位置由主进程的系统选择面板确认，不授予编辑器通用目录权限。
 - `PortalTab.vue` 和 `PortalDialog.vue` 管理网址导航。`Cmd/Ctrl+Shift+L` 直达，`Cmd/Ctrl+K` 可搜索网站和二级菜单。`src/shared/portal.js` 校验目录，`electron/portal.js` 仅按已保存 ID 打开 HTTP(S) 链接，保持其他工具原有外链限制。个人导入文件与含私有网址的截图不得进入发行包或公开示例。
+- 导航首页默认查找本地目录。网页搜索仅在主动提交后通过 `portal:search` 传递引擎标识和关键词。主进程固定 Google、必应的 HTTPS 目标，独立于按 ID 打开书签的 `portal:open`。不记录查询或把目录内容附在查询中。
 - `EditorTab.vue`：默认启动工具；未选工作目录时默认收起列表，目录、编辑、预览各栏独立开关，目录支持上下和左右滚动。按后缀切换 Markdown/HTML/纯文本；保留打开、保存、新建、导出、语法帮助和预览联动。`useEditorFile` 保留已命名文件的未保存草稿，防止迟到的读取覆盖新选择。
 - `EditorWithLineNumbers.vue`：默认视觉软换行的复用 textarea，长串可折行且保留原文；只编号逻辑行，文本与测量镜像共用排版规则，尺寸/字号变化后合并重测，并补偿横向滚动条以同步行号。
 - `FileTree.vue` / `TreeNode.vue`：可复用的懒加载目录树，被 EditorTab 使用，支持 `editableExtensions` prop 过滤文件类型；当前统一编辑器传入空数组，不按编辑模式过滤。

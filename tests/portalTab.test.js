@@ -2,15 +2,25 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import PortalTab from '../src/renderer/components/PortalTab.vue'
+import { TOOL_STATUS_EVENT } from '../src/renderer/utils/toolStatus.js'
 import { fixture } from './portalFixture.js'
 
-let app, directory, visit, api
+let app, directory, visit, api, active
 const select = selector => document.querySelector(selector)
 const activeView = () => select('dialog[open]') || document
 const label = name => activeView().querySelector('[aria-label="' + name + '"]')
 const button = name => [...activeView().querySelectorAll('button')].find(b => b.textContent.trim() === name)
 const flush = async () => { await nextTick(); await Promise.resolve(); await nextTick(); await nextTick() }
 const click = async el => { el.click(); await flush() }
+const pressKey = (key, options = {}) => document.activeElement.dispatchEvent(
+  new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }))
+async function chooseEngine(value) {
+  const picker = label('搜索引擎')
+  picker.focus()
+  picker.value = value
+  picker.dispatchEvent(new Event('change', { bubbles: true }))
+  await flush()
+}
 async function fill(input, text) {
   input.value = text
   input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -26,15 +36,16 @@ beforeAll(() => {
 beforeEach(async () => {
   const service = fixture().api
   api = window.electronAPI = {
-    portal: { save: vi.fn(async data => JSON.parse(JSON.stringify(data))) },
+    portal: { save: vi.fn(async data => JSON.parse(JSON.stringify(data))), search: vi.fn(async () => ({ success: true })) },
     showOpenDialog: vi.fn(async () => ({ filePaths: ['/chosen.json'] })), readFile: vi.fn(),
     showSaveDialog: vi.fn(async () => ({ filePath: '/chosen.json' })), writeFile: vi.fn(async () => ({ success: true }))
   }
   directory = ref(await service.read())
+  active = ref(true)
   visit = vi.fn()
   const host = document.createElement('div')
   document.body.append(host)
-  app = createApp({ render: () => h(PortalTab, { active: true, directory: directory.value, onVisit: visit, onSaved: data => { directory.value = data } }) })
+  app = createApp({ render: () => h(PortalTab, { active: active.value, directory: directory.value, onVisit: visit, onSaved: data => { directory.value = data } }) })
   app.mount(host)
   await flush()
 })
@@ -168,16 +179,100 @@ it('只分享勾选的二级入口，隐藏查询与片段，完整原址仍保�
   expect(link.url).toContain('hidden')
 })
 
+it('首页默认本地，关键词切换引擎时保留，只有本地筛选目录和打开子菜单', async () => {
+  const input = label('搜索网站和二级菜单')
+  expect(label('搜索引擎').value).toBe('local')
+  pressKey('/')
+  expect(document.activeElement).toBe(input)
+  await fill(input, '无匹配的测试词')
+  pressKey('Enter')
+  expect(visit).not.toHaveBeenCalled()
+  await fill(input, 'github trending')
+  expect(document.querySelectorAll('.launch')).toHaveLength(1)
+  await chooseEngine('google')
+  expect(document.activeElement).toBe(input)
+  expect(input.value).toBe('github trending')
+  expect(document.querySelectorAll('.launch')).toHaveLength(directory.value.sites.length)
+  pressKey('ArrowDown')
+  expect(document.activeElement).toBe(input)
+  await chooseEngine('local')
+  pressKey('Enter')
+  expect(visit).toHaveBeenCalledWith('github-0')
+  expect(api.portal.search).not.toHaveBeenCalled()
+})
+
+it('Google 回车和必应按钮只提交关键词，Esc 和重新进入导航都恢复本地', async () => {
+  const input = select('.find input')
+  await fill(input, '  中文 & C++  ')
+  await chooseEngine('google')
+  expect(api.portal.search).not.toHaveBeenCalled()
+  pressKey('Enter')
+  await flush()
+  expect(api.portal.search).toHaveBeenCalledWith('google', '中文 & C++')
+  await chooseEngine('bing')
+  await click(label('使用必应搜索'))
+  expect(api.portal.search).toHaveBeenLastCalledWith('bing', '中文 & C++')
+  expect(api.portal.search).toHaveBeenCalledTimes(2)
+  expect(api.portal.save).not.toHaveBeenCalled()
+  expect(visit).not.toHaveBeenCalled()
+  pressKey('Escape')
+  await flush()
+  expect(input.value).toBe('')
+  expect(label('搜索引擎').value).toBe('local')
+  await chooseEngine('google')
+  active.value = false
+  await flush()
+  active.value = true
+  await flush()
+  expect(label('搜索引擎').value).toBe('local')
+})
+
+it('空白、输入法确认、按键重复及等待打开期间不会额外发起搜索', async () => {
+  const input = select('.find input')
+  await chooseEngine('bing')
+  await fill(input, '   ')
+  expect(button('搜索').disabled).toBe(true)
+  pressKey('Enter')
+  await fill(input, '示例')
+  pressKey('Enter', { isComposing: true })
+  pressKey('Enter', { repeat: true })
+  expect(api.portal.search).not.toHaveBeenCalled()
+  let finish
+  api.portal.search.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  pressKey('Enter')
+  pressKey('Enter')
+  await flush()
+  expect(button('搜索').disabled).toBe(true)
+  expect(api.portal.search).toHaveBeenCalledTimes(1)
+  finish({ success: true })
+  await flush()
+  expect(button('搜索').disabled).toBe(false)
+})
+
+it('浏览器调用失败保持输入和选择，隐藏底层错误并允许重试', async () => {
+  const notify = vi.fn()
+  window.addEventListener(TOOL_STATUS_EVENT, notify, { once: true })
+  await chooseEngine('google')
+  const input = select('.find input')
+  await fill(input, '示例')
+  api.portal.search.mockRejectedValueOnce(new Error('q=示例'))
+  await click(button('搜索'))
+  expect(notify.mock.calls[0][0].detail).toEqual({ tone: 'error', message: '网页搜索失败，请稍后重试' })
+  expect(input.value).toBe('示例')
+  await click(button('搜索'))
+  expect(api.portal.search).toHaveBeenLastCalledWith('google', '示例')
+  expect(api.portal.search).toHaveBeenCalledTimes(2)
+})
+
 it('查找结果上下移动并可按 Esc 回到搜索框', async () => {
   const input = label('搜索网站和二级菜单')
-  const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true }))
   input.focus()
-  press('ArrowDown')
-  press('ArrowDown')
+  pressKey('ArrowDown')
+  pressKey('ArrowDown')
   expect(document.activeElement).toBe(document.querySelectorAll('.launch')[1])
-  press('ArrowUp')
+  pressKey('ArrowUp')
   expect(document.activeElement).toBe(select('.launch'))
-  press('Escape')
+  pressKey('Escape')
   expect(document.activeElement).toBe(input)
 })
 

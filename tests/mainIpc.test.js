@@ -40,6 +40,16 @@ it('导航通过独立 IPC 读写目录并仅按已保存入口 ID 打开链接'
  expect(shell.openExternal).toHaveBeenCalledWith('http://work.example.org/')
  expect(()=>handlers['open-external'](event(),site.url)).toThrow()
 })
+it('网页查询只允许来自应用主窗口，拒绝错误参数并交给指定引擎', async () => {
+  const { shell } = await import('electron')
+  const search = state.handlers['portal:search']
+  expect(() => search({}, 'google', 'query')).toThrow()
+  expect(() => search(event(), 'bing', {})).toThrow()
+  await expect(search(event(), 'other', 'query')).rejects.toThrow()
+  expect(await search(event(), 'bing', 'x'.repeat(8193))).toMatchObject({ success: false, error: expect.stringContaining('过长') })
+  await search(event(), 'bing', 'C++')
+  expect(shell.openExternal).toHaveBeenLastCalledWith('https://www.bing.com/search?q=C%2B%2B')
+})
 it('生产页面 IPC 拒绝错误来源和非法参数，无写入',async()=>{
  const write=state.handlers['write-file'];expect(()=>write({...event(),sender:{}},'/tmp/a','data')).toThrow('请求来源')
  expect(()=>write(event(),'relative','data')).toThrow('请求来源');expect(state.write).not.toHaveBeenCalled()

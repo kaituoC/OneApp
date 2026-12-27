@@ -14,7 +14,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     chooseFolder: useDefault => ipcRenderer.invoke('portal:choose-folder', useDefault),
     switchFolder: token => ipcRenderer.invoke('portal:switch-folder', token),
     save: directory => ipcRenderer.invoke('portal:save', directory),
-    open: id => ipcRenderer.invoke('portal:open', id)
+    open: id => ipcRenderer.invoke('portal:open', id),
+    search: (engine, keyword) => ipcRenderer.invoke('portal:search', engine, keyword)
   },
   clipboard: {
     writeText: text => ipcRenderer.invoke('clipboard-write-text', text),

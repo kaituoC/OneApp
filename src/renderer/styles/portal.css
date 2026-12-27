@@ -12,15 +12,29 @@ h1, h2 { flex: none; gap: 9px; font-size: 17px; font-weight: 650; }
 h1 svg { color: var(--accent); }
 h2 { font-size: 14px; }
 .portal-bar > button { min-height: 36px; }
-.portal-bar .bare { margin-left: auto; }
+.portal-bar > .bare { margin-left: auto; }
 .find {
-  flex: 1; min-width: 120px; max-width: 480px; gap: 9px;
-  height: 37px; margin-left: 12px; padding: 0 10px 0 12px; border-radius: 10px;
+  flex: 1; min-width: min(280px, 100%); max-width: 520px; gap: 6px;
+  height: 37px; margin-left: 12px; padding: 3px; border-radius: 10px;
   border: 1px solid var(--border-color); color: var(--text-muted); background: var(--surface);
 }
 .find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+.engine { position: relative; display: flex; align-items: center; color: var(--text-secondary); }
+.engine select {
+  appearance: none; cursor: pointer; padding: 0 26px 0 29px;
+  height: 29px; border: 0; border-radius: 7px; font-size: 13px; font-weight: 550;
+  color: inherit; background: var(--surface-subtle);
+}
+.engine option { background: var(--surface); color: var(--text-primary); }
+.engine:not(.web) select { width: 83px; }
+.engine svg { position: absolute; pointer-events: none; }
+.engine svg:first-child { left: 8px; }
+.engine svg:last-child { right: 7px; }
+.engine.web, .engine:hover { color: var(--accent); }
+.engine.web select, .engine:hover select { background: var(--accent-soft); }
 .find input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font: 13px var(--font-ui); }
-.find kbd { font-size: 12px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color); }
+.find kbd { margin-right: 6px; font-size: 12px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color); }
+.find .web-submit { flex: none; min-height: 29px; gap: 3px; padding: 3px 9px; border-radius: 7px; }
 .bare, .filters button, .child, .more, .launch, .favorite {
   border: 1px solid transparent; background: transparent; color: var(--text-muted);
   min-height: 28px; padding: 4px 6px;

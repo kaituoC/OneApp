@@ -308,6 +308,8 @@ handle('portal:choose-folder', async (_, useDefault) => {
 handle('portal:switch-folder', (_, token) => portal.switchLocation(token), token => typeof token === 'string' && token.length === 36)
 handle('portal:save', (_, directory) => portal.save(directory))
 handle('portal:open', (_, id) => portal.open(id), id => typeof id === 'string' && id.length <= 80)
+handle('portal:search', (_, engine, keyword) => portal.search(engine, keyword),
+  (engine, keyword) => typeof engine === 'string' && validText(keyword))
 handle('get-store', () => {
   const settings = normalizeSettings(store.store)
   if (settings.workDir && fileAccess.canAccess(settings.workDir,{directory:true})) settings.workDir = fileAccess.requireAccess(settings.workDir,{directory:true})

@@ -289,6 +289,9 @@ export const SEARCH_ENTRIES = NAV_ITEMS.flatMap(item =>
     keywords: `${item.label} ${item.description} ${sub.label} ${SEARCH_ALIASES[sub.key] || ''}`
   }))
 )
+export const STARTUP_TOOLS = SEARCH_ENTRIES.filter(item => item.key !== 'settings')
+  .map(item => ({ ...item, id: item.subKey ? item.id : item.key }))
+
 export function searchTools(query) {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = SEARCH_ENTRIES.filter(item => words.every(w => item.keywords.toLowerCase().includes(w)))

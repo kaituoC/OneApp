@@ -1,4 +1,5 @@
 import { computed, reactive, ref, toRefs, watch } from 'vue'
+import { STARTUP_TOOLS } from '../utils/navigation.js'
 import { publishToolStatus } from '../utils/toolStatus.js'
 
 export function usePreferences(api) {
@@ -6,7 +7,8 @@ export function usePreferences(api) {
     workDir: '', theme: 'dark', fontSize: 14, recentFiles: [],
     updateCheckOnLaunch: false, recentTabByGroup: {}
   })
-  const startOnPortal = ref(false)
+  const startupTool = ref('editor')
+  const startOnPortal = computed(() => startupTool.value === 'portal')
   const nativeDark = ref(false)
   const effectiveTheme = computed(() => values.theme === 'system'
     ? (nativeDark.value ? 'dark' : 'light') : values.theme)
@@ -33,7 +35,8 @@ export function usePreferences(api) {
       values.updateCheckOnLaunch = store.updateCheckOnLaunch === true
       values.recentTabByGroup = store.recentTabByGroup || {}
       nativeDark.value = !!store.nativeDark
-      startOnPortal.value = store.startOnPortal === true
+      startupTool.value = STARTUP_TOOLS.find(item => item.id === store.startupTool)?.id
+        || (store.startOnPortal === true ? 'portal' : 'editor')
       saved = snapshot()
     } catch {
       publishToolStatus('无法读取偏好设置，本次使用默认设置。', 'error')
@@ -67,16 +70,20 @@ export function usePreferences(api) {
     }
   })
 
-  async function setPortalStart(enabled) {
+  const setPortalStart = enabled => setStartupTool(enabled ? 'portal' : 'editor')
+
+  async function setStartupTool(id) {
+    const tool = STARTUP_TOOLS.find(item => item.id === id)
+    if (!tool) return
     try {
-      const result = await api.setStore({ startOnPortal: enabled })
+      const result = await api.setStore({ startupTool: id, startOnPortal: id === 'portal' })
       if (result?.success === false) throw new Error()
-      startOnPortal.value = enabled
-      publishToolStatus(enabled ? '启动时显示网址导航' : '启动时显示编辑器', 'success')
+      startupTool.value = id
+      publishToolStatus('启动时显示' + tool.label, 'success')
     } catch {
       publishToolStatus('未能保存启动偏好', 'error')
     }
   }
 
-  return { ...toRefs(values), nativeDark, effectiveTheme, startOnPortal, setPortalStart, loadPreferences }
+  return { ...toRefs(values), nativeDark, effectiveTheme, startupTool, setStartupTool, startOnPortal, setPortalStart, loadPreferences }
 }

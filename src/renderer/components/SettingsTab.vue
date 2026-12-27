@@ -23,9 +23,10 @@
       <h3 class="section-title"><Palette :size="16" aria-hidden="true" />界面设置</h3>
       <div class="setting-row">
         <label for="startup-page">启动页</label>
-        <select id="startup-page" :value="startOnPortal ? 'portal' : 'editor'" @change="startOnPortal = $event.target.value === 'portal'">
-          <option value="editor">编辑器</option>
-          <option value="portal">网址导航</option>
+        <select id="startup-page" v-model="startupTool">
+          <option v-for="item in STARTUP_TOOLS" :key="item.id" :value="item.id">
+            {{ item.subKey ? item.groupLabel + ' · ' : '' }}{{ item.label }}
+          </option>
         </select>
       </div>
       <div class="setting-row">
@@ -116,14 +117,14 @@ import { FolderOpen, Monitor, Moon, Palette, Sun } from 'lucide-vue-next'
 import { PROJECT_URL } from '../../shared/projectLinks.js'
 import UpdateDialog from './UpdateDialog.vue'
 import { chooseDirectory } from '../utils/fileHelper.js'
-import { CYCLE_SHORTCUTS, IS_MAC, SHORTCUT_MODIFIER, formatShortcut, TAB_BY_KEY } from '../utils/navigation.js'
+import { STARTUP_TOOLS, CYCLE_SHORTCUTS, IS_MAC, SHORTCUT_MODIFIER, formatShortcut, TAB_BY_KEY } from '../utils/navigation.js'
 import { handleSegmentedKeydown } from '../utils/segmentedControl.js'
 
 const version = __APP_VERSION__
 const buildDate = __BUILD_DATE__
 
 const workDir = defineModel('workDir', { type: String, default: '' })
-const startOnPortal = defineModel('startOnPortal', { type: Boolean, default: false })
+const startupTool = defineModel('startupTool', { type: String, default: 'editor' })
 const theme = defineModel('theme', { type: String, default: 'dark' })
 const fontSize = defineModel('fontSize', { type: Number, default: 14 })
 const updateCheckOnLaunch = defineModel('updateCheckOnLaunch', { type: Boolean, default: false })

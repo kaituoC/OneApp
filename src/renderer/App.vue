@@ -23,7 +23,7 @@
       </div>
       <div v-if="closeState === 'stopping'" class="close-progress" role="status">正在停止活动调用，请等待完成。<button @click="windowApi.commands.cancelClose()">取消关闭（不会恢复调用）</button></div>
       <main class="content-area">
-        <PortalTab v-show="activeTab === 'portal'" :active="activeTab === 'portal'"
+        <PortalTab v-if="visited.has('portal')" v-show="activeTab === 'portal'" :active="activeTab === 'portal'"
           :directory="directory" :load-error="portalError" :start-on-portal="startOnPortal"
           @retry="loadPortal" @saved="directory = $event" @visit="visit" @update:start-on-portal="setPortalStart" />
         <EditorTab
@@ -36,44 +36,44 @@
           :font-size="editorFontSize"
         />
         <JsonTab
-          v-show="activeTab === 'json'"
+          v-if="visited.has('json')" v-show="activeTab === 'json'"
           :font-size="editorFontSize"
           :sub-tool="activeSubToolByTab.json"
         />
         <DiffTab
-          v-show="activeTab === 'diff'"
+          v-if="visited.has('diff')" v-show="activeTab === 'diff'"
           :work-dir="workDir"
           :font-size="editorFontSize"
         />
         <TextTab
-          v-show="activeTab === 'text'"
+          v-if="visited.has('text')" v-show="activeTab === 'text'"
           :font-size="editorFontSize"
           :sub-tool="activeSubToolByTab.text"
           @select-sub-tool="activeSubToolByTab.text = $event"
         />
         <TimeTab
           ref="timeTabRef"
-          v-show="activeTab === 'time'"
+          v-if="visited.has('time')" v-show="activeTab === 'time'"
           :is-active="activeTab === 'time'"
           :font-size="editorFontSize"
           :sub-tool="activeSubToolByTab.time"
         />
         <RegexTab
-          v-show="activeTab === 'regex'"
+          v-if="visited.has('regex')" v-show="activeTab === 'regex'"
           :font-size="editorFontSize"
         />
         <EncodeTab
-          v-show="activeTab === 'encode'"
+          v-if="visited.has('encode')" v-show="activeTab === 'encode'"
           :font-size="editorFontSize"
           :sub-tool="activeSubToolByTab.encode"
         />
         <GeneratorTab
-          v-show="activeTab === 'generator'"
+          v-if="visited.has('generator')" v-show="activeTab === 'generator'"
           :font-size="editorFontSize"
           :sub-tool="activeSubToolByTab.generator"
         />
         <AgentWorkshopTab
-          v-show="activeTab === 'agent'"
+          v-if="visited.has('agent')" v-show="activeTab === 'agent'"
           :is-active="activeTab === 'agent'"
           :font-size="editorFontSize"
         />
@@ -83,8 +83,8 @@
           v-model:theme="currentTheme"
           v-model:font-size="editorFontSize"
           v-model:update-check-on-launch="updateCheckOnLaunch"
-          :start-on-portal="startOnPortal"
-          @update:start-on-portal="setPortalStart"
+          :startup-tool="startupTool"
+          @update:startup-tool="setStartupTool"
           :recent-files="recentFiles"
           @clear-recent="recentFiles = []"
           @remove-recent="recentFiles = recentFiles.filter(p => p !== $event)"
@@ -136,7 +136,7 @@ import { SEND_TO_KEY, PENDING_INPUT_KEY, provideSendTo } from './composables/use
 const windowApi = window.electronAPI
 const {
   workDir, theme: currentTheme, fontSize: editorFontSize, recentFiles, updateCheckOnLaunch, recentTabByGroup,
-  nativeDark, effectiveTheme, startOnPortal, setPortalStart, loadPreferences
+  nativeDark, effectiveTheme, startupTool, setStartupTool, startOnPortal, setPortalStart, loadPreferences
 } = usePreferences(windowApi)
 const directory = ref(null), portalError = ref('')
 async function loadPortal() {
@@ -155,6 +155,9 @@ let composing = false
 const beginComposition = () => { composing = true }
 const endComposition = () => { composing = false }
 const activeTab = ref('editor')
+// 编辑器和设置承担系统命令、关闭及更新事件，其余页面首次访问时挂载，之后保留草稿。
+const visited = ref(new Set())
+watch(activeTab, key => visited.value.add(key), { flush: 'sync' })
 const currentFile = ref('')
 // 会话级子工具选择，不持久化（与 recentTabByGroup 的持久化范围区分）
 const activeSubToolByTab = ref({ ...DEFAULT_SUB_TOOL })
@@ -215,7 +218,10 @@ function handleGroupChange(groupKey) {
 onMounted(async () => {
   loadPortal()
   await loadPreferences()
-  if (startOnPortal.value) activeTab.value = 'portal'
+  if (activeTab.value !== 'editor') return
+  const [key, sub] = startupTool.value.split('/')
+  if (sub) activeSubToolByTab.value[key] = sub
+  activeTab.value = key
 })
 watch(activeTab, value => windowApi.commands?.setEditorActive(value === 'editor'), {immediate:true})
 function returnFromSettings() {

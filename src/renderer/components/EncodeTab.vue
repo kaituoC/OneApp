@@ -229,7 +229,7 @@ watch(pendingInput, (val) => {
       pendingInput.value = null
     })
   }
-})
+}, { immediate: true })
 // 把当前结果搬入输入框并翻转方向（自然完成往返），3 个编解码工具共用
 function makeSwap(inputRef, dirRef, resultRef) {
   return () => {

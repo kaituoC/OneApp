@@ -42,7 +42,8 @@
               <span :class="['tool-status-chip', hasError ? 'error' : output ? 'success' : '']" role="status" aria-live="polite">
                 {{ resultStale ? '待更新' : statusChip }}
               </span>
-              <button @click="copyResult" :disabled="!output || hasError || resultStale">复制</button>
+              <button v-if="output && !hasError && !resultStale" class="compare-original" @click="compareOriginal(input, output)" title="对比原文" aria-label="对比原文"><GitCompareArrows :size="14" /><span>对比原文</span></button>
+            <button @click="copyResult" :disabled="!output || hasError || resultStale">复制</button>
               <OverflowMenu v-if="output && !hasError && !resultStale" label="发送到" :items="sendTargets" @select="handleSendTo" />
               <button @click="clearAll" :disabled="!input && !output">清空</button>
             </span>
@@ -73,6 +74,7 @@
 </template>
 
 <script setup>
+import { GitCompareArrows } from 'lucide-vue-next'
 import { computed, ref, watch, nextTick } from 'vue'
 import { FileInput, FileOutput } from 'lucide-vue-next'
 import EditorWithLineNumbers from './EditorWithLineNumbers.vue'
@@ -123,7 +125,7 @@ const dedupeSummary = ref(null)
 const { output, statusMessage, hasError, reset, setSuccess, setError } = useToolResult()
 const { copyMessage, copyToClipboard } = useCopyToast()
 
-const { sendTo } = useSendTo()
+const { sendTo, compareOriginal } = useSendTo()
 const sendTargets = computed(() => getSendTargets('text', tool.value))
 
 function handleSendTo(key) {
@@ -140,7 +142,7 @@ watch(pendingInput, (val) => {
       pendingInput.value = null
     })
   }
-})
+}, { immediate: true })
 
 const stats = ref({ characters: 0, words: 0, lines: 0, nonEmptyLines: 0, bytes: 0 })
 let debounceTimer = null
@@ -274,4 +276,6 @@ function clearAll() {
     flex: 0 0 280px;
   }
 }
+.compare-original { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+@media (max-width: 1120px) { .compare-original span { display: none; } }
 </style>

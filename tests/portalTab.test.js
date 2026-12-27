@@ -132,6 +132,8 @@ it('新增自定义分类，校验失败或落盘失败保留草稿和原数据'
 
 it('导入必须先预览，非法文件、取消均不写入，导出可以恢复', async () => {
   await click(label('导出网址'))
+  await click(button('完整备份'))
+  await click(button('保存完整备份'))
   const saved = api.writeFile.mock.calls[0][1]
   expect(JSON.parse(saved)).toEqual(directory.value)
   api.readFile.mockResolvedValueOnce({ success: true, content: '{' })
@@ -145,4 +147,47 @@ it('导入必须先预览，非法文件、取消均不写入，导出可以恢�
   await click(button('确认替换并导入'))
   expect(api.portal.save).toHaveBeenCalledOnce()
   expect(directory.value).toEqual(JSON.parse(saved))
+})
+
+it('只分享勾选的二级入口，隐藏查询与片段，完整原址仍保留', async () => {
+  const parent = directory.value.sites.find(s => s.children.length)
+  const link = parent.children[0]
+  link.url = 'https://example.org/selected?private=hidden#detail'
+  await fill(label('搜索网站和二级菜单'), 'selected')
+  expect(select('.launch').title).not.toContain('hidden')
+  expect(select('.result-url').textContent).toBe('https://example.org/selected')
+  await click(label('导出网址'))
+  expect(button('导出选中网址（0）').disabled).toBe(true)
+  await fill(label('筛选分享网址'), 'selected')
+  await click(select('.choices input'))
+  await click(button('导出选中网址（1）'))
+  const result = JSON.parse(api.writeFile.mock.calls[0][1])
+  expect(result.sites).toEqual([{ id:'shared-1', name:link.name, url:'https://example.org/selected', group:'分享', description:'', children:[] }])
+  expect(result.favorites).toEqual([])
+  expect(link.url).toContain('hidden')
+})
+
+it('查找结果上下移动并可按 Esc 回到搜索框', async () => {
+  const input = label('搜索网站和二级菜单')
+  const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true }))
+  input.focus()
+  press('ArrowDown')
+  press('ArrowDown')
+  expect(document.activeElement).toBe(document.querySelectorAll('.launch')[1])
+  press('ArrowUp')
+  expect(document.activeElement).toBe(select('.launch'))
+  press('Escape')
+  expect(document.activeElement).toBe(input)
+})
+
+it('合并导入保留本地内容，重复导入不产生重复项', async () => {
+  const before = directory.value.sites.length
+  const data = { version:1, favorites:['x'], sites:[{ id:'x', group:'测试', name:'示例', url:'https://example.org/new', children:[] }] }
+  api.readFile.mockResolvedValue({ success:true, content:JSON.stringify(data) })
+  for (let i = 0; i < 2; i++) {
+    await click(label('导入网址'))
+    await click(button('合并导入'))
+    expect(directory.value.sites).toHaveLength(before + 1)
+    expect(directory.value.favorites.at(-1)).toBe(directory.value.sites.at(-1).id)
+  }
 })

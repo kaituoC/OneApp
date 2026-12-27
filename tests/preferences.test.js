@@ -64,3 +64,14 @@ it('读取失败时不以默认偏好覆盖原配置，启动页只在写入确�
   await prefs.setPortalStart(true)
   expect(prefs.startOnPortal.value).toBe(true)
 })
+
+it('兼容旧导航启动页，支持直接打开时间加减，失败保留原值', async () => {
+  api.getStore.mockResolvedValueOnce({startOnPortal:true})
+  await prefs.loadPreferences()
+  expect(prefs.startupTool.value).toBe('portal')
+  await prefs.setStartupTool('time/offset')
+  expect(api.setStore).toHaveBeenCalledWith({ startupTool: 'time/offset', startOnPortal:false })
+  api.setStore.mockResolvedValueOnce({ success:false })
+  await prefs.setStartupTool('diff')
+  expect(prefs.startupTool.value).toBe('time/offset')
+})

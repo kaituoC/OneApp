@@ -234,7 +234,7 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 - `csvHelper.js`：CSV ⇄ JSON 转换、CSV 表格预览和 CSV 错误归一化，基于 PapaParse，返回 `{ success, result/table/error }`
 - `formatHelper.js`：SQL / XML 格式化、压缩和 XML 结构错误归一化，基于 sql-formatter 与 fast-xml-parser
 - `jsonPathHelper.js`：JSONPath 查询、匹配路径和值摘要归一化，基于 jsonpath-plus
-- `diffHelper.js`：diffTextUnified（git 风格）、diffTextSplit（并排对比）、diffStats — 使用 diff-match-patch 库
+- `diffHelper.js`：compareLines 生成行级差异、两种视图和相邻块统计。projectView 计算折叠后的坐标，highlightLine 仅对可见配对行做行内高亮。
 - `timeHelper.js`：formatDate、parseDate、timestampToDate、dateToTimestamp、Cron 解析与未来执行时间计算、多时区对照
 - `timeArithmetic.js` 负责时长解析、搜索快捷推算、本地时刻加减与带方向的间隔。先合并年月按本地日历推算，超出目标月份的日期取月末，再按整数秒计算日时分秒，一天为 24 小时。
 - `fileHelper.js`：IPC 封装，包含路径校验
@@ -245,18 +245,21 @@ Windows 暂不支持 Agent Workshop 的本地 CLI 检测与进程组管理，渲
 
 ### 主要组件
 
+- 启动项由 STARTUP_TOOLS 映射到具体工具，新增任务时同步 electron/workbenchPolicy.js 允许列表。编辑器和设置保留全局命令订阅，其余工具初访挂载，输入接收方必须处理首次挂载时已到达的请求。
+- 文件写回在授权路径上校验已保存快照，冲突不得静默写入。JSON 排版由 jsonTokens.js 保留原始词法值，结构转换先检查重复键与数字精度。
+- 导航分享按勾选项独立生成，移除查询与片段，不能复用完整备份。研讨记录与索引各自先写临时文件再替换，失败通过 record-storage 事件通知。
 - `ToolSearch.vue`：工具与操作关键词搜索，支持方向键、Enter、Esc 与焦点恢复。
-- `useSendTo.js` / `TransferDialog.vue`：跨工具发送保留原目标集合；目标已有输入时确认替换、追加或取消，长度上限继续生效。
+- `useSendTo.js` / `TransferDialog.vue`：单侧传递支持替换、追加或取消。对比原文同时保护两侧草稿，确认后整体替换，可撤销。每侧上限由 TRANSFER_LIMIT 控制。
 - `App.vue`：根组件，管理导航、编辑器、数据、文本、编码、时间、生成、研讨室八类入口与独立设置；context-bar 直接显示具体任务，不重复父工具；维护最近工具、会话级子工具选择、主题、字号、最近文件和快捷键。macOS 使用 `Cmd+1-9/0`，Windows/Linux 使用 `Ctrl+1-9/0`；全平台 `Ctrl+Tab` / `Ctrl+Shift+Tab` 循环，`Cmd/Ctrl+K` 搜索；不拦截 macOS `Cmd+Tab`。
 - `Header.vue` / `ContextNav.vue`：顶部八类导航，设置、搜索和主题独立。多任务分类的选中入口兼作可见标题，单任务分类保留图标和说明。窄窗口可横向查看，保留 tooltip、accessible name 与键盘操作。
 - `StatusBar.vue`：底部状态栏，必须覆盖全部一级工具名称。
 - `PortalTab.vue` 和 `PortalDialog.vue` 管理网址导航。`Cmd/Ctrl+Shift+L` 直达，`Cmd/Ctrl+K` 可搜索网站和二级菜单。`src/shared/portal.js` 校验目录，`electron/portal.js` 仅按已保存 ID 打开 HTTP(S) 链接，保持其他工具原有外链限制。个人导入文件与含私有网址的截图不得进入发行包或公开示例。
-- `EditorTab.vue`：默认启动工具；Markdown/HTML 默认目录、编辑、预览左右三栏，各栏独立开关，目录支持上下和左右滚动。按后缀切换 Markdown/HTML/纯文本；保留打开、保存、新建、导出、语法帮助和预览联动。`useEditorFile` 保留已命名文件的未保存草稿，防止迟到的读取覆盖新选择。
+- `EditorTab.vue`：默认启动工具；未选工作目录时默认收起列表，目录、编辑、预览各栏独立开关，目录支持上下和左右滚动。按后缀切换 Markdown/HTML/纯文本；保留打开、保存、新建、导出、语法帮助和预览联动。`useEditorFile` 保留已命名文件的未保存草稿，防止迟到的读取覆盖新选择。
 - `EditorWithLineNumbers.vue`：默认视觉软换行的复用 textarea，长串可折行且保留原文；只编号逻辑行，文本与测量镜像共用排版规则，尺寸/字号变化后合并重测，并补偿横向滚动条以同步行号。
 - `FileTree.vue` / `TreeNode.vue`：可复用的懒加载目录树，被 EditorTab 使用，支持 `editableExtensions` prop 过滤文件类型；当前统一编辑器传入空数组，不按编辑模式过滤。
 - `MarkdownPreview.vue` / `HtmlPreview.vue`：Markdown 与 HTML 预览。
 - `JsonTab.vue`：数据工具合集，提供 JSON / YAML / CSV / SQL / XML 子工具（子工具由 context-bar 导航条切换，页内无第三层导航）；JSON 主操作（格式化/压缩/校验/去除转义/转 YAML）平铺为一排主按钮，JSONPath 查询条按需展开；CSV 子工具支持 CSV ⇄ JSON 与只读表格预览，SQL / XML 子工具支持格式化与压缩。文本输入/输出默认软换行，由同一个「自动换行」开关控制，各子工具独立保留会话偏好；不改变内容、字符数或结果状态。
-- `DiffTab.vue`：并排/统一差异视图，带滚动同步，使用 diff-match-patch 库
+- `DiffTab.vue`：使用 useLineComparison 管理后台计算和失效，DiffViewport.vue 只渲染可见行及缓冲区域，支持折叠、同步滚动和变更定位。
 - `TextTab.vue`：文本处理通过页内模式选择器切换大小写、排序、去重，统计常驻输入面板；保留各模式结果，输入或配置变化后旧结果标记待更新。
 - `RegexTab.vue`：正则测试器，结构化 `/pattern/flags` 输入、实时匹配、编辑/高亮预览双区、捕获组多色、匹配结果列表（与预览双向 hover 联动）、右侧速查抽屉；结果区分隔条支持指针和键盘调节，匹配经 `useRegexMatcher` 在 Web Worker 中执行
 - `EncodeTab.vue`：编码工具合集，6 个子工具（Base64 / URL / JWT / Hash / 进制 / Unicode）由 context-bar 导航条切换；编解码类用「左源右果 + ⇄ 方向」实时计算，Hash 异步（generation 计数防过期响应），进制四框联动，纯逻辑全在 `encodeHelper.js`

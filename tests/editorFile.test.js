@@ -142,3 +142,36 @@ it('另存为缓存 dirty 目标在写入前拒绝',async()=>{
  dialogSaveFile.mockImplementationOnce(async(_content,_name,_type,_directory,beforeWrite)=>{expect(await beforeWrite('/a.md')).toBe(false);return null})
  expect(await editor.saveFile({as:true})).toBe(false);expect(editor.currentFilePath.value).toBe('/b.md');expect(editor.dirtyFiles.value[0].content).toBe('A+')
 })
+
+it('干净文档重复打开会刷新，外部冲突可返回或另存副本', async () => {
+  const confirm = vi.fn().mockResolvedValueOnce({response:1}).mockResolvedValueOnce({response:0})
+  const editor = useEditorFile({ confirm })
+  readFile.mockReset().mockResolvedValueOnce('A').mockResolvedValueOnce('B')
+  writeFile.mockReset().mockRejectedValue({ code: 'FILE_CHANGED' })
+  await editor.openFromTree('/a.md')
+  await editor.saveFile()
+  expect(writeFile).not.toHaveBeenCalled()
+  await editor.openFromTree('/a.md')
+  expect(editor.editorContent.value).toBe('B')
+  editor.editorContent.value = 'my draft'
+  expect(await editor.saveFile()).toBe(false)
+  expect(writeFile).toHaveBeenCalledWith('/a.md', 'my draft', 'B')
+  expect(editor.dirty.value).toBe(true)
+  dialogSaveFile.mockResolvedValueOnce('/copy.md')
+  expect(await editor.saveFile()).toBe(true)
+  expect(editor.currentFilePath.value).toBe('/copy.md')
+  expect(editor.editorContent.value).toBe('my draft')
+  expect(editor.dirty.value).toBe(false)
+})
+
+it('磁盘对比使用最新磁盘内容和当前草稿，未写回不得标记已保存', async () => {
+  const compareConflict = vi.fn()
+  const editor = useEditorFile({ compareConflict, confirm: async () => ({response:2}) })
+  readFile.mockReset().mockResolvedValueOnce('initial').mockResolvedValueOnce('disk')
+  writeFile.mockReset().mockRejectedValueOnce({code:'FILE_CHANGED'})
+  await editor.openFromTree('/a.md')
+  editor.editorContent.value = 'draft'
+  expect(await editor.saveFile()).toBe(false)
+  expect(compareConflict).toHaveBeenCalledWith('disk', 'draft')
+  expect(editor.dirty.value).toBe(true)
+})

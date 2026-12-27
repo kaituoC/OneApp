@@ -1,3 +1,4 @@
+import { parseStructuredJSON } from './jsonTokens.js'
 import { JSONPath } from 'jsonpath-plus'
 
 function jsonPathError(message) {
@@ -16,7 +17,7 @@ export function queryJSONPath(input, expression) {
 
   let json
   try {
-    json = JSON.parse(input)
+    json = parseStructuredJSON(input)
   } catch (error) {
     return jsonPathError(`JSON 解析失败：${error.message}`)
   }

@@ -9,7 +9,7 @@ function modeFromPath(path) {
 }
 const EDITOR_FILTERS = [{ name: '所有文件', extensions: ['*'] }, { name: 'Markdown / HTML', extensions: ['md', 'markdown', 'html', 'htm'] }]
 
-export function useEditorFile({ workDir, onFileOpen, onSaveStatus, refreshTree, confirm } = {}) {
+export function useEditorFile({ workDir, onFileOpen, onSaveStatus, refreshTree, confirm, compareConflict } = {}) {
   const editorContent = ref(MARKDOWN_TEMPLATE), currentFilePath = ref(''), mode = ref('markdown')
   const savedContent = ref(MARKDOWN_TEMPLATE), saving = ref(false)
   const drafts = reactive(new Map())
@@ -39,12 +39,38 @@ export function useEditorFile({ workDir, onFileOpen, onSaveStatus, refreshTree, 
     const draft = cachedPath && cachedPath !== currentFilePath.value ? drafts.get(cachedPath) : null
     if (cachedPath && cachedPath !== currentFilePath.value && !draft) return false
     const content = draft ? draft.content : editorContent.value, revision = documentRevision
+    const expected = draft ? draft.savedContent : savedContent.value
     try {
       let target = sourcePath
+      if (!as && target) {
+        if (content === expected) return true
+        try {
+          await writeFile(target, content, expected)
+        } catch (error) {
+          if (error.code !== 'FILE_CHANGED') throw error
+          const buttons = ['另存副本', '返回编辑']
+          if (compareConflict && !cachedPath) buttons.push('对比磁盘版本')
+          const { response } = await ask({
+            type: 'warning', message: '原文件已被修改或移除',
+            detail: sourcePath + '\n为保护外部修改，已暂停保存。可另存为新文件，或返回继续编辑。',
+            buttons, defaultId: 1, cancelId: 1
+          })
+          if (response === 2 && buttons.length === 3) {
+            compareConflict(await readFile(sourcePath), content)
+            return false
+          }
+          if (response !== 0) return false
+          as = true
+        }
+      }
       if (as || !target) {
         const ext = mode.value === 'html' ? 'html' : mode.value === 'plaintext' ? 'txt' : 'md'
         target = await dialogSaveFile(content, sourcePath || `untitled.${ext}`, { name: '文本文件', extensions: [ext] }, sourcePath ? undefined : workDir?.value, async targetPath => {
           rememberDraft()
+          if (targetPath === sourcePath) {
+            await ask({ type: 'warning', message: '请选择其他文件名保存副本', buttons: ['返回'] })
+            return false
+          }
           if (targetPath !== sourcePath && drafts.has(targetPath)) {
             await ask({ type: 'warning', message: '目标文件有未保存草稿', detail: '请先从未保存列表打开并保存该稿，或选择其他路径。', buttons: ['返回'], cancelId: 0 })
             return false
@@ -52,7 +78,8 @@ export function useEditorFile({ workDir, onFileOpen, onSaveStatus, refreshTree, 
           return true
         })
         if (!target) return false
-      } else await writeFile(target, content)
+        if (draft && drafts.get(sourcePath)?.content === content) drafts.delete(sourcePath)
+      }
       // 只有写回原路径才更新它的缓存快照；另存为不能把旧磁盘文件误标 clean。
       if (target === sourcePath) {
         const cached = drafts.get(sourcePath)
@@ -88,6 +115,8 @@ export function useEditorFile({ workDir, onFileOpen, onSaveStatus, refreshTree, 
   }
   async function loadFile(path) {
     if (path === currentFilePath.value && dirty.value) return true
+    const refreshing = path === currentFilePath.value
+    const previous = savedContent.value
     const sequence = ++loadSequence
     try {
       const content = drafts.has(path) ? drafts.get(path).content : await readFile(path)
@@ -96,7 +125,7 @@ export function useEditorFile({ workDir, onFileOpen, onSaveStatus, refreshTree, 
       try {
         if (!await guardAnonymous() || sequence !== loadSequence) return false
         // guard 可能刚把匿名稿保存到目标；不得覆盖为旧读取快照。
-        if (currentFilePath.value === path) return true
+        if (currentFilePath.value === path && (!refreshing || dirty.value || previous !== savedContent.value)) return true
         rememberDraft()
         const cached = drafts.get(path)
         documentRevision++

@@ -1,31 +1,23 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { PENDING_INPUT_KEY } from '../src/renderer/composables/useSendTo.js'
+import { createApp, nextTick, ref } from 'vue'
 
 const fileMocks = vi.hoisted(() => ({
   openFile: vi.fn(),
   readFile: vi.fn()
 }))
 
-const diffCalls = vi.hoisted(() => ({
-  split: vi.fn(),
-  unified: vi.fn()
-}))
-
+const diffCalls = vi.hoisted(() => vi.fn())
 vi.mock('../src/renderer/utils/fileHelper.js', () => fileMocks)
-
 vi.mock('../src/renderer/utils/diffHelper.js', async () => {
   const actual = await vi.importActual('../src/renderer/utils/diffHelper.js')
   return {
     ...actual,
-    diffTextSplit: (...args) => {
-      diffCalls.split(...args)
-      return actual.diffTextSplit(...args)
-    },
-    diffTextUnified: (...args) => {
-      diffCalls.unified(...args)
-      return actual.diffTextUnified(...args)
+    compareLines: (...args) => {
+      diffCalls(...args)
+      return actual.compareLines(...args)
     }
   }
 })
@@ -34,10 +26,11 @@ const { default: DiffTab } = await import('../src/renderer/components/DiffTab.vu
 
 const mountedApps = []
 
-function mountDiffTab() {
+function mountDiffTab(pending) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(DiffTab, { fontSize: 14, workDir: '/workspace' })
+  if (pending) app.provide(PENDING_INPUT_KEY, pending)
   app.mount(host)
   mountedApps.push(app)
   return host
@@ -117,30 +110,40 @@ describe('DiffTab edit and result workflow', () => {
     await setTextarea(textA, 'base text')
     await setTextarea(textB, 'changed text')
 
-    expect(diffCalls.split).not.toHaveBeenCalled()
-    expect(diffCalls.unified).not.toHaveBeenCalled()
+    expect(diffCalls).not.toHaveBeenCalled()
     await click(findButton(host, '对比'))
 
-    expect(diffCalls.split).toHaveBeenCalledTimes(1)
-    expect(diffCalls.unified).toHaveBeenCalledTimes(1)
+    expect(diffCalls).toHaveBeenCalledTimes(1)
 
     await click(findButton(host, '统一'))
     await click(findButton(host, '并排'))
-    expect(diffCalls.split).toHaveBeenCalledTimes(1)
-    expect(diffCalls.unified).toHaveBeenCalledTimes(1)
+    expect(diffCalls).toHaveBeenCalledTimes(1)
 
     fileMocks.openFile.mockResolvedValueOnce('/workspace/loaded.txt')
     fileMocks.readFile.mockResolvedValueOnce('loaded text')
     await click(findButton(host, '加载文件A'))
     await flushAsyncUi()
-    expect(diffCalls.split).toHaveBeenCalledTimes(2)
-    expect(diffCalls.unified).toHaveBeenCalledTimes(2)
+    expect(diffCalls).toHaveBeenCalledTimes(2)
     expect(host.querySelector('.left .remove .line-text')?.textContent).toBe('loaded text')
 
     await click(findButton(host, '交换'))
-    expect(diffCalls.split).toHaveBeenCalledTimes(3)
-    expect(diffCalls.unified).toHaveBeenCalledTimes(3)
+    expect(diffCalls).toHaveBeenCalledTimes(3)
     expect(host.querySelector('.left .remove .line-text')?.textContent).toBe('changed text')
     expect(host.querySelector('.right .add .line-text')?.textContent).toBe('loaded text')
+  })
+
+  it('对比原文只渲染视窗，单侧传入时清掉旧结果，支持撤销', async () => {
+    const pending = ref(null), host = mountDiffTab(pending)
+    const a = 'a\n'.repeat(2000)
+    pending.value = { tabKey:'diff', pair:true, content:a, right:a+'end' }
+    await flushAsyncUi()
+    expect(host.querySelector('.diff-summary')).toBeTruthy()
+    expect(host.querySelectorAll('.diff-line').length).toBeLessThan(120)
+    pending.value = { tabKey:'diff', content:'new' }
+    await flushAsyncUi()
+    expect(host.querySelector('.diff-summary')).toBeNull()
+    expect(host.querySelector('textarea').value).toBe('new')
+    await click(findButton(host,'撤销输入操作'))
+    expect(host.querySelector('textarea').value).toBe(a)
   })
 })

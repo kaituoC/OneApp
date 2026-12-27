@@ -190,9 +190,17 @@ export function registerAgentWorkshopIpc({ store, getWindow, handle = ipcMain.ha
       phases: {},
       messages: []
     }
+    let saved = true
+    function saveRecord() {
+      const ok = records.save(record)?.success === true
+      if (ok !== saved) {
+        saved = ok
+        emitEvent(runId, 'record-storage', { saved })
+      }
+    }
     try {
-      records.save(record)
       emitEvent(runId, 'run-started', { record })
+      saveRecord()
 
       const resolvedPath = (id) => availability[id]?.resolvedPath || id
       const agentEnv = buildCurrentAgentEnv()
@@ -209,7 +217,7 @@ export function registerAgentWorkshopIpc({ store, getWindow, handle = ipcMain.ha
         if (ev.type === 'message') {
           record.messages.push(ev.payload)
           record.updatedAt = new Date().toISOString()
-          records.save(record)
+          saveRecord()
         }
         emitEvent(runId, ev.type, ev.payload)
       }
@@ -229,8 +237,8 @@ export function registerAgentWorkshopIpc({ store, getWindow, handle = ipcMain.ha
       record.status = result.status
       record.phases = result.phases
       record.updatedAt = new Date().toISOString()
-      records.save(record)
-      return { success: true, record }
+      saveRecord()
+      return { success: true, record, saved }
     } catch (err) {
       // 编排异常兜底：写系统消息、置 failed、补发 run-finished，避免记录卡在 running
       const msg = {
@@ -242,7 +250,7 @@ export function registerAgentWorkshopIpc({ store, getWindow, handle = ipcMain.ha
       record.messages.push(msg)
       record.status = RUN_STATUS.FAILED
       record.updatedAt = new Date().toISOString()
-      records.save(record)
+      saveRecord()
       emitEvent(runId, 'message', msg)
       emitEvent(runId, 'run-finished', { status: RUN_STATUS.FAILED })
       return { success: false, error: err.message }

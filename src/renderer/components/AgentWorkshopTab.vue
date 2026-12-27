@@ -131,10 +131,15 @@
 
     <!-- 右栏：想法输入 / 时间线 -->
     <main class="aw-right">
+      <div v-if="record && !recordSaved" class="tool-error-message" role="alert">
+        研讨记录未能完整保存到本机。离开前请导出 Markdown。
+        <button v-if="running" :disabled="exportingMd" @click="exportMd">导出当前记录</button>
+      </div>
       <div v-if="workshopStage === 'result'" class="aw-record-banner tool-panel">
         <div>
           <div class="aw-record-title">{{ recordBanner.title }}</div>
           <div class="aw-record-copy">{{ recordBanner.copy }}</div>
+          <div v-if="recordSaved" class="aw-record-copy">历史记录保留在本机，不自动清理。重新打开时仅恢复最近一条。</div>
         </div>
         <div class="aw-record-actions">
           <button class="aw-btn" @click="newDiscussion">新研讨</button>
@@ -237,6 +242,7 @@ const detecting = ref(false)
 const starting = ref(false) // 已发起 start、尚未进入 running 的窗口，防重复点击
 const idea = ref('')
 const record = ref(null)
+const recordSaved = ref(true)
 const activeRunId = ref(null) // 仅本会话真正启动的运行；恢复的旧记录不算
 const repoGitState = ref(null) // 当前所选目录的 Git 探测结果，独立于历史记录
 const progress = reactive({})
@@ -471,6 +477,7 @@ async function chooseRepo() {
 
 function onEvent(ev) {
   if (ev.type === 'run-started') {
+    recordSaved.value = true
     record.value = ev.payload.record
     activeRunId.value = ev.payload.record.id
     mdCache.clear()
@@ -478,6 +485,8 @@ function onEvent(ev) {
     Object.keys(progress).forEach((k) => delete progress[k])
   } else if (!record.value || ev.runId !== record.value.id) {
     return
+  } else if (ev.type === 'record-storage') {
+    recordSaved.value = ev.payload.saved
   } else if (ev.type === 'message') {
     record.value.messages.push(ev.payload)
   } else if (ev.type === 'invocation') {
@@ -524,7 +533,15 @@ function stop() {
   api.stop()
 }
 
-function newDiscussion() {
+async function newDiscussion() {
+  if (!recordSaved.value) {
+    const { response } = await window.electronAPI.showMessageBox({
+      type: 'warning', message: '本次研讨记录未能完整保存',
+      detail: '开始新研讨后当前内容可能无法恢复。可先返回并导出 Markdown。',
+      buttons: ['返回', '仍要开始'], cancelId: 0, defaultId: 0
+    })
+    if (response !== 1) return
+  }
   record.value = null
   idea.value = ''
   mdCache.clear()

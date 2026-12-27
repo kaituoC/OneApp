@@ -44,3 +44,13 @@ it('关闭确认期间不可启动新调用',async()=>{
  expect((await call('test-agent-connection',{agentId:'codex'})).success).toBe(false)
  expect((await call('start',{})).success).toBe(false);expect(runner).not.toHaveBeenCalled()
 })
+
+it('记录保存失败与研讨执行结果独立，后续完整写入可恢复', async () => {
+  const { call } = setup(vi.fn())
+  const run = () => call('start', {repoDir:'/tmp',selectedAgents:['codex'],moderator:'codex',idea:'测试'})
+  mocks.discussion.mockResolvedValue({status:'completed', phases:{}})
+  mocks.save.mockReturnValue({success:false, error:'disk full'})
+  expect(await run()).toMatchObject({success:true, saved:false})
+  mocks.save.mockReturnValueOnce({success:false}).mockReturnValue({success:true})
+  expect(await run()).toMatchObject({success:true, saved:true})
+})

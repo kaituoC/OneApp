@@ -1,11 +1,11 @@
 <template>
-  <section class="portal" aria-label="网址导航" @keydown.esc="query = ''">
+  <section class="portal" aria-label="网址导航" @keydown.esc="escapeSearch">
     <div class="portal-bar">
       <h1><Compass :size="21" />网址导航</h1>
       <label class="find">
         <Search :size="17" />
         <input ref="search" v-model="query" aria-label="搜索网站和二级菜单" placeholder="搜索网站、域名或二级菜单"
-          @keydown.enter.prevent="openFirst" @keydown.down.prevent="focusResult" />
+          @keydown.enter.prevent="openFirst" @keydown.down.prevent="focusResult($event, 1)" @keydown.up.prevent="focusResult($event, -1)" />
         <button v-if="query" class="bare" aria-label="清空搜索" @click="query = ''; search.focus()"><X :size="16" /></button>
         <kbd v-else>/</kbd>
       </label>
@@ -14,7 +14,7 @@
         <House :size="17" /><span>{{ startOnPortal ? '已设为启动页' : '设为启动页' }}</span>
       </button>
       <button aria-label="导入网址" title="导入网址 (JSON)" :disabled="busy || !directory" @click="chooseBackup"><Import :size="16" /><span>导入</span></button>
-      <button aria-label="导出网址" title="导出网址 (JSON)" :disabled="busy || !directory" @click="exportBackup"><Download :size="16" /><span>导出</span></button>
+      <button aria-label="导出网址" title="导出网址 (JSON)" :disabled="busy || !directory" @click="show('export')"><Download :size="16" /><span>导出</span></button>
       <button class="primary" :disabled="busy || !directory" @click="edit()"><Plus :size="17" />添加网站</button>
     </div>
     <div v-if="loadError || (error && !dialog)" class="feedback" role="alert">
@@ -53,7 +53,7 @@
       </div>
       <div v-else class="sites" :class="{ compact: compact || query.trim() }">
         <article v-for="link in matches" :key="link.id" class="site">
-          <button class="launch" :title="tooltip(link)" @click="emit('visit',link.id)">
+          <button class="launch" @keydown.down.prevent="focusResult($event, 1)" @keydown.up.prevent="focusResult($event, -1)" :title="tooltip(link)" @click="emit('visit',link.id)">
             <SiteMark :link="link" />
             <span class="identity">
               <strong>{{ link.name }}</strong>
@@ -70,7 +70,7 @@
               <template v-else><Plus :size="14" />二级菜单</template>
             </button>
           </div>
-          <span v-else class="result-url" :title="link.url">{{ link.url }}</span>
+          <span v-else class="result-url" :title="displayUrl(link.url)">{{ displayUrl(link.url) }}</span>
           <div class="site-actions">
             <button class="bare" :class="{ starred: isPinned(link.id) }" :disabled="busy"
               :aria-label="(isPinned(link.id) ? '取消常用 ' : '加入常用 ') + link.name" :aria-pressed="isPinned(link.id)"
@@ -94,13 +94,13 @@ import {
 } from 'lucide-vue-next'
 import SiteMark from './SiteMark.vue'
 import PortalDialog from './PortalDialog.vue'
-import { searchLinks } from '../../shared/portal.js'
+import { displayUrl, searchLinks } from '../../shared/portal.js'
 import { usePortal } from '../composables/usePortal.js'
 
 const props = defineProps({ active: Boolean, directory: Object, loadError: String, startOnPortal: Boolean })
 const emit = defineEmits(['saved','visit','retry','update:startOnPortal'])
 const state = usePortal(props, emit)
-const { busy, error, dialog, query, group, sites, groups, favorites, isPinned, show, openChildren, edit, pin, chooseBackup, exportBackup } = state
+const { busy, error, dialog, query, group, sites, groups, favorites, isPinned, show, openChildren, edit, pin, chooseBackup } = state
 const compact = ref(false), search = ref(null), scroller = ref(null)
 const counts = computed(() => {
   const counts = new Map()
@@ -113,12 +113,23 @@ const matches = computed(() => {
   return group.value ? sites.value.filter(s => s.group === group.value) : sites.value
 })
 const host = link => new URL(link.url).host.replace(/^www\./, '')
-const tooltip = link => [link.name, link.description, link.url].filter(Boolean).join('\n')
+const tooltip = link => [link.name, link.description, displayUrl(link.url)].filter(Boolean).join('\n')
 function openFirst(event) {
   if (!event.isComposing && query.value.trim() && matches.value.length) emit('visit', matches.value[0].id)
 }
-function focusResult() {
-  scroller.value?.querySelector('.launch')?.focus()
+function focusResult(event, step) {
+  if (event.isComposing) return
+  const buttons = [...(scroller.value?.querySelectorAll('.launch') || [])]
+  const index = buttons.indexOf(event.currentTarget)
+  if (!buttons.length) return
+  if (index === 0 && step < 0) search.value?.focus()
+  else if (index < 0) buttons.at(step > 0 ? 0 : -1).focus()
+  else buttons[Math.min(index + step, buttons.length - 1)].focus()
+}
+function escapeSearch(event) {
+  if (event.isComposing || dialog.value || event.target.closest('dialog')) return
+  query.value = ''
+  search.value?.focus()
 }
 function shortcut(event) {
   if (!props.active || event.isComposing || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey ||

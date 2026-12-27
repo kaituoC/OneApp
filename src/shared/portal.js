@@ -75,3 +75,44 @@ export function removeLink(directory, id) {
     favorites: directory.favorites.filter(key => !removed.has(key))
   }
 }
+
+// 展示与分享都使用去掉查询和片段的副本。实际打开和编辑仍使用原链接。
+export function displayUrl(value) {
+  const url = new URL(value)
+  url.search = ''
+  url.hash = ''
+  return url.href
+}
+
+// 选中二级菜单不会连带导出父站、同级菜单或用户的分类、收藏与简介。
+export function sharePortal(directory, selected) {
+  const sites = listLinks(directory).filter(link => selected.has(link.id))
+    .map((link, index) => ({
+      id: 'shared-' + (index + 1), name: link.name, url: displayUrl(link.url),
+      group: '分享', children: [], description: ''
+    }))
+  if (!sites.length) invalid('请选择需要分享的网址')
+  return normalizePortal({ version: 1, sites, favorites: [] })
+}
+
+// 按同一层级的完整网址合并，保留本地名称与顺序。外来 ID 不得覆盖本地 ID。
+export function mergePortal(current, incoming) {
+  const result = normalizePortal(current)
+  const ids = new Map()
+  function add(items, link) {
+    let local = items.find(item => item.url === link.url)
+    if (!local) {
+      local = { ...link, id: crypto.randomUUID() }
+      if (link.children) local.children = []
+      items.push(local)
+    }
+    ids.set(link.id, local.id)
+    return local
+  }
+  for (const site of incoming.sites) {
+    const local = add(result.sites, site)
+    for (const child of site.children) add(local.children, child)
+  }
+  result.favorites.push(...incoming.favorites.map(id => ids.get(id)))
+  return normalizePortal(result)
+}

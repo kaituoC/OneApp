@@ -1,12 +1,13 @@
 <template>
-  <div class="diff-tab tool-page">
+  <div class="diff-tab tool-page" @keydown="shortcut">
     <div class="toolbar tool-command-bar">
       <button
-        v-if="!showDiff"
+        v-if="!showDiff && !busy"
         class="primary"
         @click="compare"
         :disabled="!textA && !textB"
       ><GitCompareArrows :size="15" aria-hidden="true" />对比</button>
+      <button v-else-if="busy" @click="reset">取消对比</button>
       <button v-else class="primary" @click="editTexts">编辑内容</button>
       <button @click="loadFileA">加载文件A</button>
       <button @click="loadFileB">加载文件B</button>
@@ -32,14 +33,27 @@
           title="统一差异"
         >统一</button>
       </div>
-      <span v-if="!showDiff" class="toolbar-guidance">输入两侧文本后开始对比</span>
+      <span v-if="busy" role="status">正在对比…</span>
+      <button v-else-if="!showDiff" :aria-pressed="wrap" @click="wrap = !wrap">{{ wrap ? '自动换行' : '不换行' }}</button>
     </div>
 
+    <div v-if="error" class="tool-error-message" role="alert">{{ error }}</div>
     <div v-if="showDiff" class="diff-summary">
-      <span class="tool-status-chip success">新增 +{{ stats.added }}</span>
-      <span class="tool-status-chip error">删除 -{{ stats.removed }}</span>
-      <span class="tool-status-chip warning">修改 ~{{ stats.modified }}</span>
-      <span class="summary-mode">{{ viewMode === 'split' ? '并排视图' : '统一视图' }}</span>
+      <span class="tool-status-chip success">新增 +{{ result.stats.added }}</span>
+      <span class="tool-status-chip error">删除 -{{ result.stats.removed }}</span>
+      <span class="tool-status-chip warning">修改 ~{{ result.stats.modified }}</span>
+      <span v-if="result.limited" class="summary-mode">不同内容过多，已合并为一处</span>
+      <div v-if="result.changes.length" class="change-nav">
+        <button v-if="result.split.length > 10" class="fold" :aria-pressed="fold" @click="fold = !fold">
+          <ListCollapse :size="14" />{{ fold ? '展开全部' : '折叠相同行' }}
+        </button>
+        <button aria-label="上一处差异" title="上一处差异 (Shift+F7)" @click="jump(-1)"><ArrowUp :size="14" /></button>
+        <button class="location" title="定位当前差异" aria-live="polite" @click="viewport.reveal()">
+          第 {{ active + 1 }} / {{ result.changes.length }} 处
+        </button>
+        <button aria-label="下一处差异" title="下一处差异 (F7)" @click="jump(1)"><ArrowDown :size="14" /></button>
+      </div>
+      <span v-else role="status">两侧内容一致</span>
     </div>
 
     <div class="main-area tool-workspace">
@@ -58,7 +72,7 @@
           <EditorWithLineNumbers
             ref="editorARef"
             v-model="textA" label="对比文本 A"
-            :font-size="fontSize"
+            :font-size="fontSize" :wrap="wrap"
             placeholder="输入或加载文本 A..."
           />
         </div>
@@ -75,79 +89,23 @@
           <EditorWithLineNumbers
             ref="editorBRef"
             v-model="textB" label="对比文本 B"
-            :font-size="fontSize"
+            :font-size="fontSize" :wrap="wrap"
             placeholder="输入或加载文本 B..."
           />
         </div>
       </div>
 
-      <!-- 并排对比模式 -->
-      <div v-else-if="viewMode === 'split'" class="split-view">
-        <div class="diff-panel tool-panel left">
-          <div class="diff-panel-header tool-panel-header">
-            <span>原文</span>
-            <span class="line-count">{{ textA.split('\n').filter(l=>l).length }} 行</span>
-          </div>
-          <div class="diff-panel-content" ref="leftContent" @scroll="onScrollLeft">
-            <div
-              v-for="(item, index) in diffSplitResult"
-              :key="index"
-              :class="['diff-line', item.left.type]"
-            >
-              <span class="line-num">{{ item.left.lineNum || '' }}</span>
-              <span class="line-prefix">{{ linePrefix(item.left.type) }}</span>
-              <span class="line-text">{{ item.left.text || ' ' }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="diff-panel tool-panel right">
-          <div class="diff-panel-header tool-panel-header">
-            <span>新文</span>
-            <span class="line-count">{{ textB.split('\n').filter(l=>l).length }} 行</span>
-          </div>
-          <div class="diff-panel-content" ref="rightContent" @scroll="onScrollRight">
-            <div
-              v-for="(item, index) in diffSplitResult"
-              :key="index"
-              :class="['diff-line', item.right.type]"
-            >
-              <span class="line-num">{{ item.right.lineNum || '' }}</span>
-              <span class="line-prefix">{{ linePrefix(item.right.type) }}</span>
-              <span class="line-text">{{ item.right.text || ' ' }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 统一差异模式 -->
-      <div v-else class="unified-view tool-panel">
-        <div class="diff-header tool-panel-header">
-          <span>差异结果</span>
-          <span class="stats">
-            +{{ stats.added }} -{{ stats.removed }} ~{{ stats.modified }}
-          </span>
-        </div>
-        <div class="unified-content">
-          <div
-            v-for="(item, index) in diffUnifiedResult"
-            :key="index"
-            :class="['diff-line', item.type]"
-          >
-            <span class="line-num">{{ index + 1 }}</span>
-            <span class="line-prefix">{{ linePrefix(item.type) }}</span>
-            <span class="line-text">{{ item.text || ' ' }}</span>
-          </div>
-        </div>
-      </div>
+      <DiffViewport v-else ref="viewport" :result="result" :mode="viewMode" :active="active" :fold="fold" :font-size="fontSize" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ArrowLeftRight, GitCompareArrows, FileMinus2, FilePlus2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, ArrowLeftRight, GitCompareArrows, FileMinus2, FilePlus2, ListCollapse } from 'lucide-vue-next'
 import { useInputUndo } from '../composables/useInputUndo.js'
-import { nextTick, ref, watch } from 'vue'
-import { diffTextUnified, diffTextSplit, diffStats } from '../utils/diffHelper.js'
+import { computed, nextTick, ref, watch } from 'vue'
+import DiffViewport from './DiffViewport.vue'
+import { useLineComparison } from '../composables/useLineComparison.js'
 import { readFile, openFile } from '../utils/fileHelper.js'
 import { handleSegmentedKeydown } from '../utils/segmentedControl.js'
 import EditorWithLineNumbers from './EditorWithLineNumbers.vue'
@@ -162,63 +120,79 @@ const textA = ref('')
 const textB = ref('')
 const inputUndo = useInputUndo([textA,textB])
 const {canUndo,undo:undoInput} = inputUndo
-function undo() { undoInput(); showDiff.value = false }
-const viewMode = ref('split') // 'split' | 'unified'
-const showDiff = ref(false)
-
-const pendingInput = usePendingInput()
-watch(pendingInput, (val) => {
-  if (val && val.tabKey === 'diff') {
-    nextTick(() => {
-      inputUndo.replace([textA], () => { textA.value = val.content })
-      pendingInput.value = null
-    })
-  }
+const { result, busy, error, showDiff, reset, compare } = useLineComparison(textA, textB)
+const viewMode = ref('split')
+const fold = ref(false), wrapOverride = ref(null)
+// 长文件默认使用固定行高，跳过逐行换行测量。手动选择始终优先。
+const wrap = computed({
+  get: () => wrapOverride.value ?? (textA.value.split('\n', 1001).length <= 1000 && textB.value.split('\n', 1001).length <= 1000),
+  set: value => { wrapOverride.value = value }
 })
-
-const diffSplitResult = ref([])
-const diffUnifiedResult = ref([])
-const stats = ref({ added: 0, removed: 0, modified: 0 })
-
-const editorARef = ref(null)
-const editorBRef = ref(null)
-const leftContent = ref(null)
-const rightContent = ref(null)
-let syncing = false
-
-function compare() {
-  diffSplitResult.value = diffTextSplit(textA.value, textB.value)
-  diffUnifiedResult.value = diffTextUnified(textA.value, textB.value)
-  stats.value = diffStats(diffSplitResult.value, 'split')
-  showDiff.value = true
+const active = ref(0), viewport = ref(null)
+const editorARef = ref(null), editorBRef = ref(null)
+watch(result, value => {
+  active.value = 0
+  fold.value = false
+  if (value) nextTick(() => viewport.value?.focus())
+})
+function shortcut(event) {
+  if (event.isComposing) return
+  if (event.key === 'F7' && result.value?.changes.length) {
+    event.preventDefault()
+    jump(event.shiftKey ? -1 : 1)
+  } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !busy.value && !showDiff.value && (textA.value || textB.value)) {
+    event.preventDefault()
+    compare()
+  }
 }
+function jump(step) {
+  const count = result.value.changes.length
+  active.value = (active.value + count + step) % count
+  if (count === 1) viewport.value.reveal()
+}
+function undo() { reset(); undoInput() }
+
+useRegisterInput('diff', side => side === 'right' ? textB.value : textA.value)
+const pendingInput = usePendingInput()
+watch(pendingInput, val => {
+  if (val?.tabKey !== 'diff') return
+  reset()
+  pendingInput.value = null
+  if (val.pair) {
+    inputUndo.replace([textA, textB], () => { textA.value = val.content; textB.value = val.right })
+    compare()
+  } else {
+    const right = val.subKey === 'right'
+    const field = right ? textB : textA
+    inputUndo.replace([field], () => { field.value = val.content })
+    nextTick(() => (right ? editorBRef : editorARef).value?.textareaRef?.focus())
+  }
+}, { immediate: true })
 
 function editTexts() {
-  showDiff.value = false
+  reset()
   nextTick(() => editorARef.value?.textareaRef?.focus())
 }
 
-async function loadFileA() {
-  const filePath = await openFile(props.workDir)
-  if (filePath) {
+async function loadSide(field) {
+  try {
+    const before = field.value
+    const filePath = await openFile(props.workDir)
+    if (!filePath) return
     const content = await readFile(filePath)
-    inputUndo.replace([textA], () => { textA.value = content })
-    if (showDiff.value) compare()
-  }
+    if (field.value !== before) return
+    const refresh = showDiff.value
+    inputUndo.replace([field], () => { field.value = content })
+    if (refresh) compare()
+  } catch (cause) { error.value = cause.message }
 }
-
-async function loadFileB() {
-  const filePath = await openFile(props.workDir)
-  if (filePath) {
-    const content = await readFile(filePath)
-    inputUndo.replace([textB], () => { textB.value = content })
-    if (showDiff.value) compare()
-  }
-}
+function loadFileA() { return loadSide(textA) }
+function loadFileB() { return loadSide(textB) }
 
 function swapTexts() {
+  const refresh = showDiff.value
   inputUndo.replace([textA,textB], () => { const temp = textA.value; textA.value = textB.value; textB.value = temp })
-  if (showDiff.value) compare()
+  if (refresh) compare()
 }
 
 function clearSide(side) {
@@ -230,35 +204,8 @@ function clearSide(side) {
 
 function clearAll() {
   inputUndo.replace([textA,textB], () => { textA.value = ''; textB.value = '' })
-  showDiff.value = false
-  diffSplitResult.value = []
-  diffUnifiedResult.value = []
-  stats.value = { added: 0, removed: 0, modified: 0 }
+  reset()
 }
-
-function linePrefix(type) {
-  if (type === 'add') return '+'
-  if (type === 'remove') return '-'
-  return ' '
-}
-
-// 同步滚动（纵向和横向）
-function onScrollLeft() {
-  if (syncing) return
-  syncing = true
-  rightContent.value.scrollTop = leftContent.value.scrollTop
-  rightContent.value.scrollLeft = leftContent.value.scrollLeft
-  setTimeout(() => syncing = false, 50)
-}
-
-function onScrollRight() {
-  if (syncing) return
-  syncing = true
-  leftContent.value.scrollTop = rightContent.value.scrollTop
-  leftContent.value.scrollLeft = rightContent.value.scrollLeft
-  setTimeout(() => syncing = false, 50)
-}
-useRegisterInput('diff', () => textA.value)
 </script>
 
 <style scoped>
@@ -287,13 +234,6 @@ useRegisterInput('diff', () => textA.value)
 .summary-mode {
   color: var(--text-muted);
   font-size: 12px;
-}
-
-.toolbar-guidance {
-  margin-left: auto;
-  color: var(--text-muted);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .main-area {
@@ -333,138 +273,17 @@ useRegisterInput('diff', () => textA.value)
   background: var(--error-soft);
 }
 
-/* 并排对比模式 */
-.split-view {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-  gap: 12px;
-}
-
-.diff-panel {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.diff-panel + .diff-panel {
-  border-left: 1px solid var(--border-color);
-}
-
-.line-count {
-  font-size: 11px;
-  opacity: 0.7;
-}
-
-.diff-panel-content {
-  flex: 1;
-  overflow: auto;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  background: var(--bg-primary);
-}
-
-/* 统一差异模式 */
-.unified-view {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.unified-content {
-  flex: 1;
-  overflow: auto;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  background: var(--bg-primary);
-}
-
-.stats {
-  color: var(--text-secondary);
-}
-
-/* 差异行样式 */
-.diff-line {
-  display: flex;
-  padding: 1px 4px;
-  white-space: pre;
-  line-height: 1.5;
-  min-height: 20px;
-  min-width: max-content;
-}
-
-.line-num {
-  width: 40px;
-  min-width: 40px;
-  text-align: right;
-  color: var(--text-secondary);
-  opacity: 0.6;
-  font-size: 12px;
-  padding: 0 12px;
-  user-select: none;
-}
-
-.line-prefix {
-  width: 16px;
-  text-align: center;
-  font-weight: bold;
-  user-select: none;
-}
-
-.line-text {
-  white-space: pre;
-  min-width: max-content;
-}
-
-.diff-line.equal {
-  background: transparent;
-  color: var(--text-primary);
-}
-
-.diff-line.add {
-  background: var(--diff-add);
-  color: var(--success);
-}
-
-.diff-line.remove {
-  background: var(--diff-remove);
-  color: var(--error);
-}
-
-.diff-line.empty {
-  background: var(--bg-tertiary);
-}
-
-.diff-line.modify {
-  background: var(--diff-modify);
-  color: var(--warning);
-}
-
+.change-nav { display: flex; align-items: center; margin-left: auto; gap: 5px; }
+.change-nav button { min-height: 28px; padding: 4px 8px; }
+.change-nav .fold { margin-right: 6px; font-size: 12px; }
+.change-nav .fold[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+.change-nav .location { font-variant-numeric: tabular-nums; font-size: 12px; background: transparent; border-color: transparent; color: var(--accent); }
 @media (max-width: 1000px) {
-  .toolbar-separator, .toolbar-guidance { display: none; }
+  .toolbar-separator { display: none; }
   .toolbar button { padding-inline: 8px; }
 }
 @media (max-width: 760px) {
-  .main-area {
-    overflow: auto;
-  }
-
-  .input-area,
-  .split-view {
-    flex-direction: column;
-    min-height: max-content;
-  }
-
-  .panel,
-  .diff-panel {
-    width: 100%;
-    min-height: 260px;
-  }
-
-  .diff-panel {
-    flex: 0 0 300px;
-  }
-
+  .input-area { flex-direction: column; }
+  .panel { min-height: 0; }
 }
 </style>

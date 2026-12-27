@@ -56,8 +56,9 @@ export function timestampToDate(ts, unit = 'second', format = 'yyyy-MM-dd HH:mm:
     ms = timestamp * 1000
   }
 
-  // 检查时间戳范围是否合理
-  if (ms < 0 || ms > 8640000000000000) {
+  // 与四位年份的本地日期输入保持一致，允许 Unix 纪元之前的日期。
+  const year = new Date(ms).getFullYear()
+  if (!Number.isInteger(year) || year < 0 || year > 9999) {
     return { success: false, error: '时间戳超出有效范围' }
   }
 

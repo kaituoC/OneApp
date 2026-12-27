@@ -110,8 +110,15 @@ describe('timeHelper', () => {
       expect(result.success).toBe(true)
     })
 
-    it('should return error for out of range timestamp', () => {
+    it('Unix 纪元之前的时间可双向转换', () => {
       const result = timestampToDate(-1, 'second')
+      expect(result.success).toBe(true)
+      expect(dateToTimestamp(result.result).second).toBe(-1)
+      expect(timestampToDate(-1000, 'millisecond')).toEqual(result)
+    })
+
+    it('should return error for out of range timestamp', () => {
+      const result = timestampToDate(-8640000000000, 'second')
       expect(result.success).toBe(false)
       expect(result.error).toBe('时间戳超出有效范围')
     })

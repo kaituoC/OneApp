@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onTheme: callback => subscribe('app:theme', callback)
   },
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
-  writeFile: (filePath, content) => ipcRenderer.invoke('write-file', filePath, content),
+  writeFile: (filePath, content, expected) => ipcRenderer.invoke('write-file', filePath, content, expected),
   readDir: (dirPath) => ipcRenderer.invoke('read-dir', dirPath),
   showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options),
   showSaveDialog: (options) => ipcRenderer.invoke('show-save-dialog', options),

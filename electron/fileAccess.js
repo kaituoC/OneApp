@@ -33,5 +33,18 @@ export function createFileAccess() {
     return real
   }
   function canAccess(target, options) { try { requireAccess(target,options); return true } catch { return false } }
-  return { grantFile, grantDirectory, requireAccess, canAccess }
+  function writeText(target, content, expected) {
+    const file = requireAccess(target, { write: true })
+    if (expected !== undefined) {
+      let current
+      try { current = fs.readFileSync(file) }
+      catch (error) { if (error.code !== 'ENOENT') throw error }
+      if (!current?.equals(Buffer.from(expected, 'utf8'))) {
+        return { success: false, code: 'FILE_CHANGED', error: '原文件已被修改或移除' }
+      }
+    }
+    fs.writeFileSync(file, content, 'utf8')
+    return { success: true }
+  }
+  return { grantFile, grantDirectory, requireAccess, canAccess, writeText }
 }

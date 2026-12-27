@@ -189,3 +189,21 @@ describe('jsonHelper', () => {
     })
   })
 })
+
+it('排版和压缩保留原始数字、转义、键顺序与重复键', () => {
+  const original = '{"3":9007199254740993,"1":1.20e2,"3":-0,"str":"[ ] \\" \\u0020","x":[{},[]]}'
+  expect(minifyJSON(formatJSON(original).result).result).toBe(original)
+  expect(validateJSON(original).success).toBe(true)
+  expect(jsonToYAML(original).error).toContain('精度')
+  expect(jsonToYAML('{"a":1,"\\u0061":2}').error).toContain('重复')
+  expect(jsonToYAML('[{"a":1.2},{"a":1.20e-3}]').success).toBe(true)
+  expect(jsonToYAML('{"price":0.1234567890123456789}').success).toBe(false)
+})
+
+it('排版提示首次重复字段，转换返回所在行', () => {
+  const repeated = '{\n "value":1,\n "value":2\n}'
+  expect(formatJSON(repeated).message).toContain('第 3 行')
+  expect(jsonToYAML(repeated).line).toBe(3)
+  expect(yamlToJSON('id: 9007199254740993').success).toBe(false)
+  expect(yamlToJSON('value: .inf').success).toBe(false)
+})

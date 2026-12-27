@@ -4,9 +4,9 @@ export async function readFile(filePath) {
   return result.content
 }
 
-export async function writeFile(filePath, content) {
-  const result = await window.electronAPI.writeFile(filePath, content)
-  if (!result.success) throw new Error(result.error)
+export async function writeFile(filePath, content, expected) {
+  const result = await window.electronAPI.writeFile(filePath, content, expected)
+  if (!result.success) throw Object.assign(new Error(result.error), { code: result.code })
 }
 
 // 读取目录直接子项（懒加载目录树用）：返回 [{ name, path, isDirectory }]

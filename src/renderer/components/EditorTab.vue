@@ -125,22 +125,23 @@ const emit = defineEmits(['file-open', 'save-status'])
 const fileTreeRef = ref(null)
 const editorRef = ref(null)
 const previewRef = ref(null)
-const showFileList = ref(true)
+const showFileList = ref(Boolean(props.workDir))
+watch(() => props.workDir, directory => { showFileList.value = Boolean(directory) })
 const showEditor = ref(true)
 const showPreview = ref(true)
 const showSyntaxHelp = ref(false)
 const exporting = ref(false)
+const { sendTo, compareOriginal } = useSendTo()
 
 const { editorContent, currentFilePath, mode, dirtyFiles, saving, prepareClose, openFileDialog: baseOpenFileDialog, openFromTree, newFile, saveFile, onContentChange } =
   useEditorFile({
+    compareConflict: compareOriginal,
     workDir: computed(() => props.workDir),
     onFileOpen: (p) => emit('file-open', p),
     onSaveStatus: (s) => emit('save-status', s),
     refreshTree: () => fileTreeRef.value?.refresh(),
     isActive: computed(() => props.isActive)
   })
-
-const { sendTo } = useSendTo()
 
 const DATA_TOOL_MAP = {
   json: 'json', xml: 'xml', sql: 'sql',
@@ -193,7 +194,7 @@ const maxFileWidth = computed(() => Math.max(160, workspaceWidth.value - (showEd
 const dirtyFileItems = computed(() => dirtyFiles.value.map((d, index) => ({key:String(index),label:d.path || d.name})))
 function openDirtyFile(index) { const file = dirtyFiles.value[Number(index)]; if (file?.path) handleOpenFromTree(file.path) }
 watch(mode, value => { wrapLines.value = value !== 'html' })
-function resetLayout() { fileWidth.value = 200; editorRatio.value = 0.5; showFileList.value = true; showEditor.value = true; showPreview.value = true }
+function resetLayout() { fileWidth.value = 200; editorRatio.value = 0.5; showFileList.value = Boolean(props.workDir); showEditor.value = true; showPreview.value = true }
 function adjustLayout(kind, delta) {
   if (kind === 'files') fileWidth.value = Math.max(160, Math.min(maxFileWidth.value, fileWidth.value + delta))
   else { const available = workspaceWidth.value - (showFileList.value ? fileWidth.value : 0) - 12; const min = Math.min(0.5, 220 / available); editorRatio.value = Math.max(min, Math.min(1-min, editorRatio.value + delta / available)) }

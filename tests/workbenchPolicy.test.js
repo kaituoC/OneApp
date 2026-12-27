@@ -34,3 +34,11 @@ describe('IPC 与配置边界',()=>{
   expect(restoreBounds({x:1,y:1,width:NaN,height:700},displays)).toEqual({width:1200,height:800})
  })
 })
+
+it('仅接受可用的启动工具且兼容旧版设置', async () => {
+  const { STARTUP_TOOLS } = await import('../src/renderer/utils/navigation.js')
+  expect(STARTUP_TOOLS.every(t => validateSettingsPatch({ startupTool:t.id }))).toBe(true)
+  expect(validateSettingsPatch({ startupTool:'time/foo' })).toBe(false)
+  expect(normalizeSettings({ startOnPortal:true }).startupTool).toBe('portal')
+  expect(normalizeSettings({ startupTool:'bad' }).startupTool).toBe('editor')
+})

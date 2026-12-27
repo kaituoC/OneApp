@@ -15,7 +15,16 @@ export function httpsURL(value) {
   if (typeof value !== 'string' || value.length > 8192) return null
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password ? url.href : null } catch { return null }
 }
+const startupTools = new Set([
+  'editor', 'portal', 'diff', 'regex', 'agent',
+  'json/json', 'json/yaml', 'json/csv', 'json/sql', 'json/xml',
+  'text/case', 'text/sort', 'text/dedupe',
+  'encode/base64', 'encode/url', 'encode/jwt', 'encode/hash', 'encode/base', 'encode/unicode',
+  'time/convert', 'time/offset', 'time/difference', 'time/cron', 'time/timezone',
+  'generator/uuid', 'generator/password', 'generator/lorem', 'generator/qr'
+])
 const validators = {
+  startupTool: value => startupTools.has(value),
   startOnPortal: v => typeof v === 'boolean',
   workDir: v => v === '' || validPath(v),
   theme: v => ['dark','light','system'].includes(v),
@@ -26,7 +35,7 @@ const validators = {
 }
 export function validateSettingsPatch(data) { return object(data) && Object.entries(data).every(([key, value]) => Object.hasOwn(validators, key) && validators[key](value)) }
 export function normalizeSettings(data = {}) {
-  const defaults = { workDir:'', theme:'dark', fontSize:14, recentFiles:[], updateCheckOnLaunch:false, startOnPortal:false, recentTabByGroup:{} }
+  const defaults = { workDir:'', theme:'dark', fontSize:14, recentFiles:[], updateCheckOnLaunch:false, startOnPortal:false, startupTool: data.startOnPortal === true ? 'portal' : 'editor', recentTabByGroup:{} }
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, validators[key](data[key]) ? data[key] : fallback]))
 }
 export function validDialogOptions(options = {}, message = false) {

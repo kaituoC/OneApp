@@ -216,7 +216,7 @@ watch(pendingInput, (val) => {
       pendingInput.value = null
     })
   }
-})
+}, { immediate: true })
 
 const patternInputRef = ref(null)
 const showCheatsheet = ref(false)
